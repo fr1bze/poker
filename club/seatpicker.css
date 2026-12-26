@@ -1,0 +1,110 @@
+.seatMap {
+  position: relative;
+  aspect-ratio: 1.33;
+  min-height: 236px;
+  margin: 0 auto 18px;
+}
+.seatFelt {
+  position: absolute;
+  inset: 14% 12%;
+  border-radius: 50%;
+  border: 7px solid #342a24;
+  background: radial-gradient(ellipse, #227861, #0d5146 76%);
+  box-shadow:
+    0 0 0 1px #b58b55,
+    0 5px 0 2px #100f10,
+    0 12px 25px #0007,
+    inset 0 0 0 2px #e6bf77,
+    inset 0 0 24px #07271f;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: #ffe2a995;
+  font:
+    bold 15px Georgia,
+    serif;
+  letter-spacing: 3px;
+}
+.seatFelt:before {
+  content: '';
+  position: absolute;
+  inset: 9% 7%;
+  border: 1px solid #ecd59c55;
+  border-radius: 50%;
+}
+.seatFelt span {
+  font-size: 30px;
+}
+.seatDealer,
+.seatNumber {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(#35464d, #17242a);
+  border: 1px solid #718289;
+  box-shadow:
+    inset 0 1px 1px #ffffff20,
+    0 4px 8px #0007;
+}
+.seatDealer {
+  top: 9%;
+  left: 50%;
+  border-radius: 20px;
+  padding: 6px 11px;
+  gap: 5px;
+  font-size: 12px;
+  background: #10191d;
+  color: #f6dbab;
+  border-color: #967e58;
+}
+.seatNumber {
+  width: clamp(40px, 11vw, 48px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: 16px;
+  font-weight: 800;
+}
+.seatNumber[aria-pressed='true'] {
+  background: linear-gradient(#ffe8b1, #eab659);
+  color: #30200f;
+  border-color: #fff1c8;
+  box-shadow:
+    0 0 0 4px #ffda9029,
+    0 3px 14px #0009;
+}
+.seatNumber:hover,
+.seatNumber:focus-visible {
+  border-color: var(--gold);
+  transform: translate(-50%, -50%) scale(1.08);
+}
+.seatNumber:active:not(:disabled) {
+  transform: translate(-50%, -50%) scale(0.97);
+}
+.seatSummary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--gold);
+  font-weight: 700;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.seatHint {
+  margin: 9px 0 0;
+  font-size: 13px;
+}
+@media (max-width: 375px) {
+  .seatDealer {
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+  .seatDealer svg {
+    display: none;
+  }
+  .seatFelt {
+    font-size: 12px;
+    letter-spacing: 2px;
+  }
+}

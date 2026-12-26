@@ -9,6 +9,7 @@ __pycache__/
 *.mp4
 *.zip
 /outputs/*
+!/outputs/River-Club.html
 !/outputs/River-Six.html
 !/outputs/River-Nine.html
 !/outputs/River-Nine-Bots.cjs
