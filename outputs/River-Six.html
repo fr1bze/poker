@@ -1,0 +1,794 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>River Six · Покерный стол</title>
+<style>
+:root{color-scheme:dark;--bg:#0b111b;--panel:#131d2b;--line:#283649;--blue:#8eb7f8;--mint:#61e8b8;--muted:#9fafc4;--gold:#ffda8b;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:#f3f6fa}*{box-sizing:border-box}
+body{margin:0;background:var(--bg)}header{border-bottom:1px solid #223041;background:#101926}main,.bar{width:min(1460px,95vw);margin:auto}.bar,.row,.logo,.group,.tabs,.act,.pair,.board,.tagline{display:flex;align-items:center;gap:10px}.bar{height:70px}.row{flex-wrap:wrap}.logo{font-size:23px;letter-spacing:-.7px;font-weight:720;gap:7px}.logo i{font:29px Georgia;background:var(--mint);width:36px;height:36px;border-radius:11px;color:#0d2a27;text-align:center}.logo span{color:var(--mint)}.sp{flex:1}
+button,input,select{font:inherit;color:inherit;min-width:0}button,select,input[type=number]{background:#1c293b;border:1px solid #324359;padding:9px 14px;border-radius:9px;cursor:pointer;line-height:1.35;transition:background .16s,border-color .16s}input[type=number]{cursor:text}button:hover:enabled,select:hover{border-color:var(--mint);background:#26394b}button:active:enabled{transform:translateY(1px)}button:disabled,select:disabled{opacity:.42;cursor:default}
+.primary,.primary:hover:enabled{background:var(--mint);color:#082e27;font-weight:680;border-color:transparent}.primary:hover:enabled{background:#96f4d0}.quiet{background:none;color:var(--muted);border-color:transparent}.quiet:hover{color:white}.muted,small{color:var(--muted)}small{font-size:12px}.gold{color:var(--gold)}.mint{color:var(--mint)}.bad{color:#ffa5a1}
+h1,h2,h3,p{margin:0}h1{font-size:21px;letter-spacing:-.5px}h2{font-size:17px;letter-spacing:-.3px}h3{font-size:15px}.lead{margin:17px 0}.lead button,.lead select{font-size:13px;padding:8px 11px}.pill{padding:5px 11px;font-size:12px;color:#bdcfe4;border:1px solid #293a4f;border-radius:22px;background:#142133}.led{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mint);margin-right:7px}.shell{display:grid;grid-template-columns:minmax(0,1fr) clamp(306px,25.8vw,375px);gap:16px}
+.box{border-radius:16px;border:1px solid var(--line);background:var(--panel);min-width:0}.play{min-width:0;overflow:hidden}.stage{isolation:isolate;position:relative;overflow:hidden;height:clamp(520px,42.4vw,655px);background:radial-gradient(ellipse at 50% 43%,#21344c,#101a29 73%);container-type:inline-size}
+.felt{position:absolute;inset:10.3% 6.6% 11%;border-radius:43%/50%;background:radial-gradient(ellipse at 47% 45%,#20796b 0%,#0a534d 64%,#083533);box-shadow:0 27px 48px #020916c0,0 0 0 2px #4c6275,0 0 0 6px #101e2b,inset 0 0 0 13px #203849,inset 0 0 0 15px #8e916d,inset 0 0 0 18px #142b30,inset 0 0 33px 21px #02181cb5;overflow:hidden}
+.felt:before{content:"";position:absolute;inset:8% 5%;border-radius:42%/50%;border:1px solid #bbf8d835}.felt:after{content:"";position:absolute;inset:18px;border-radius:43%/50%;opacity:.09;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.89' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.78' filter='url(%23n)'/%3E%3C/svg%3E")}
+.stageMark{position:absolute;top:3.3%;left:2.5%;color:#96acc3;font-size:11px;font-weight:660;letter-spacing:1.2px;text-transform:uppercase}.stageMark.right{left:auto;right:2.5%;letter-spacing:.3px;text-transform:none;font-weight:500;font-size:12px}
+.center,.seat,.wager{position:absolute;transform:translate(-50%,-50%)}.center{left:50%;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:8px}.pot{top:35%;font-size:clamp(14px,1.9cqw,20px);color:white;text-shadow:0 2px 3px #001c18}.pot b{font-weight:680}.pot span{color:#b6dfcf;font-weight:500;font-size:.81em}.board{top:47%;gap:clamp(4px,.7cqw,9px);justify-content:center}.street{top:58.3%;font-weight:640;font-size:11px;letter-spacing:1.65px;color:#b1d5ca;text-transform:uppercase}
+.card{flex:none;width:clamp(40px,6.1cqw,68px);aspect-ratio:.719;display:flex;justify-content:center;flex-direction:column;align-items:center;line-height:.98;font-size:clamp(19px,2.77cqw,31px);color:#172434;background:linear-gradient(135deg,#fff,#edf1f3);border-radius:7px;font-weight:720;box-shadow:0 3px 1px #0e292c77,0 5px 9px #0b212e33;letter-spacing:-.5px}.card b{font:1.08em/1.02 Georgia}.card.red{color:#d83651}.card.ghost{color:#a7edd925;background:#103d382d;border:1px solid #8bd1bb42;box-shadow:inset 0 0 6px #092f301a}.card.back{box-shadow:0 0 0 1.5px #ced9ed,inset 0 0 0 2px #1e3e7e,0 2px 6px #0315126b;background:repeating-linear-gradient(45deg,#5784ce6e 0 1px,transparent 1px 5px),repeating-linear-gradient(-45deg,#5b8ee06b 0 1px,transparent 1px 5px),#244c96;color:#dcecff}
+.seat{width:clamp(131px,16.3cqw,170px);text-align:left;top:var(--y);left:var(--x);height:57px}.player{display:flex;align-items:center;gap:8px;position:relative;width:100%;height:100%;padding:5px 7px;background:linear-gradient(160deg,#1c2a3d,#101926);border:1px solid #51637a;box-shadow:0 6px 12px #07152173;border-radius:14px;cursor:pointer;text-align:left}.player:active:enabled{transform:none}.portrait{width:42px;height:42px;border-radius:50%;flex:none;display:block}.player strong{font-size:14px;display:block;font-weight:630;line-height:1.35}.player .chips{font-size:14px;display:block;color:#a6f1d2;line-height:1.4}.lvl{position:absolute;top:-7px;right:6px;border-radius:6px;background:#283751;color:#d0def5;padding:2px 5px;font-size:10px;font-weight:640}.turn .player{border-color:#78ffcb;box-shadow:0 0 0 2px #62eab696,0 0 25px #49edbd36}.won .player{border-color:var(--gold);box-shadow:0 0 0 2px #ffdb8d9c,0 0 25px #ffdd7838}.folded .player{opacity:.55}.folded .player:hover{opacity:1}.dealer{position:absolute;border-radius:50%;background:#faf0d2;box-shadow:0 2px 4px #07101f99;color:#223041;border:2px solid #c9b783;height:23px;width:23px;font-size:12px;line-height:19px;text-align:center;font-weight:800;top:-11px;left:-9px}
+.pair{position:absolute;bottom:calc(100% - 3px);left:50%;transform:translateX(-50%);justify-content:center;gap:1px}.pair .card{width:31px;font-size:15px;border-radius:4px;transform:rotate(-7deg);transform-origin:center bottom}.pair .card+.card{transform:rotate(7deg)}.seat.hero .pair .card{width:clamp(42px,5.1cqw,56px);font-size:clamp(20px,2.33cqw,27px);border-radius:6px}.seat.hero .pair{gap:4px}.seat.top .pair{left:calc(100% + 40px);bottom:6px}.seat .label{position:absolute;left:50%;top:calc(100% + 4px);transform:translateX(-50%);font-size:12px;white-space:nowrap;color:#c5d3e6;font-weight:560;padding:2px 9px;background:#0e202bc4;border-radius:8px}.label.act{color:#112822;background:var(--mint)}.label.win{color:#33230f;background:var(--gold)}.label.out{background:none;color:#94a3b8}
+.wager{left:var(--a);top:var(--b);font-size:clamp(12px,1.45cqw,16px);font-weight:650;display:flex;align-items:center;gap:6px;text-shadow:0 1px 3px #00201e;white-space:nowrap}.chip{width:17px;height:17px;display:inline-block;border:2px dashed #fff3de;border-radius:50%;background:#eb805b;box-shadow:inset 0 0 0 2px #983b2d,0 2px #943b31,0 4px #f4ba7e,0 6px #933b2f,0 7px 3px #02251f8c;transform:scaleY(.75);margin-top:-3px}.chip.high{background:#9768d7;box-shadow:inset 0 0 0 2px #653999,0 2px #653999,0 4px #c4a0f4,0 6px #653999}.chip.mid{background:#6398e6;box-shadow:inset 0 0 0 2px #2b52a7,0 2px #2b52a7,0 4px #9dc5ff,0 6px #2b52a7}
+.dock{border-top:1px solid var(--line);padding:16px 19px;min-height:131px;background:#141f2e}.group{gap:6px}.group button{font-size:12px;padding:6px 10px}.betline{margin:12px 0 0;gap:8px}.betline button{padding:12px 15px;min-width:100px;font-weight:650}.betline .fold{color:#ffb4a9;background:#372531;border-color:#5b3440}.betline .call{background:#263d5e;color:#bcd8ff;border-color:#3a577d}.betline input[type=number]{width:89px;padding:12px 7px}.slider{flex:1;accent-color:var(--mint);min-width:55px}.actionInfo{font-size:15px;font-weight:600}.note{font-size:13px;color:var(--muted)}.side{display:flex;flex-direction:column;gap:14px;min-width:0}.analysis,.feed{padding:18px}.analysis h2{font-size:16px}.amount{font-size:39px;font-weight:660;letter-spacing:-1.6px;color:var(--mint);line-height:1.22}.dist{display:flex;height:7px;border-radius:6px;overflow:hidden;margin:13px 0 10px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.three b{display:block;font-size:16px}.three small{font-size:11px}.dot{display:inline-block;width:7px;height:7px;border-radius:10px;margin-right:5px}.sep{border-top:1px solid var(--line);margin:14px 0 12px}.feed{flex:1;display:flex;flex-direction:column;min-height:321px}.tabBody{position:relative;flex:1;margin-top:8px}.inside{position:absolute;inset:0;overflow:auto;scrollbar-width:thin}.tabs{gap:6px}.tabs button{padding:6px 11px;border-color:transparent;color:var(--muted);background:none}.tabs button.on{background:#26384d;color:white}.event{display:grid;grid-template-columns:1fr 1.12fr auto;gap:7px;padding:9px 0;border-bottom:1px solid #233246;align-items:center;font-size:13px}.event span{color:var(--muted)}.event strong{font-weight:540}.event b{font-weight:570}.round{font-size:11px;font-weight:650;letter-spacing:1px;color:#79dbbe;margin:14px 0 3px;text-transform:uppercase}.round:first-child{margin-top:5px}.prof{display:flex;gap:11px;padding:11px 1px;border-bottom:1px solid var(--line);cursor:pointer;align-items:center}.prof .portrait{width:38px;height:38px}.prof:hover strong{color:var(--mint)}.prof span{display:block;color:var(--muted);font-size:12px}
+.mt{margin-top:14px}.stats{padding:18px 22px}.scroll{overflow:auto}table{width:100%;text-align:right;white-space:nowrap;border-collapse:collapse;font-size:13px}td,th{padding:10px;border-bottom:1px solid #213045}th{font-weight:500;color:var(--muted)}td:first-child,th:first-child{text-align:left;padding-left:1px}tr:last-child td{border-bottom:0}td button{background:none;border:none;padding:0;text-align:left}.stats td strong{font-weight:560}footer{margin:20px auto 34px;color:var(--muted);font-size:12px}
+dialog{background:var(--panel);color:inherit;border:1px solid #405069;width:min(670px,96vw);max-height:92vh;border-radius:16px;padding:23px;box-shadow:0 20px 60px #010811aa}dialog::backdrop{background:#030712bb}dialog p{margin:12px 0;color:#bdcadd}dialog select{padding:7px 9px;font-size:13px}dialog .portrait{width:38px;height:38px}#roster .slot{display:grid;grid-template-columns:40px 1fr 1fr 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line);align-items:center}#roster small{display:block}button.close{padding:4px 10px;font-size:18px}summary{cursor:pointer;color:var(--muted)}.smallcaps{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:600}
+.dealingLayer{position:absolute;inset:0;pointer-events:none;z-index:10;overflow:hidden}
+.movingCard{position:absolute;perspective:520px;will-change:transform}
+.hinge{position:absolute;inset:0;border-radius:inherit;transform-style:preserve-3d}
+.hinge>.card{position:absolute;inset:0;width:100%;height:100%;font-size:inherit;border-radius:inherit;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.hinge>.card+.card{transform:rotateY(180deg)}
+.shell.opening #analysis,.shell.settling #dock{position:relative}
+.shell.opening #analysis>:not(:first-child),.shell.settling #dock>*,.shell.settling .seat:not(.folded) .label,.mini.settling .foot b{visibility:hidden}
+.shell.opening #analysis:after,.shell.settling #dock:after{content:"Открываем карты…";position:absolute;inset:30px 0 0;display:grid;place-items:center;color:#a8c0d8;font-size:14px;pointer-events:none}
+.shell.settling #dock:after{inset:0}
+.shell.settling .won .player{border-color:#51637a;box-shadow:0 6px 12px #07152173}
+.mini.settling .dotseat.victor{background:#192637;color:inherit}
+
+.shell.settling .seat .player .chips{position:relative;visibility:hidden}
+.shell.settling .seat .player .chips:before{content:attr(data-before);visibility:visible;position:absolute;inset:0;white-space:nowrap}
+.dealingLayer>.pack{position:absolute;top:26.5%;left:50%;width:clamp(25px,3.8cqw,39px);font-size:15px;border-radius:4px;transform:translate(-50%,-50%) rotate(-9deg);box-shadow:0 0 0 1px #e1ebff,inset 0 0 0 2px #1e3e7e,0 2px #183872,0 3px #bed2fe,0 5px #183872,0 6px #cbd9fa,0 9px 10px #00181d66}
+.card.waitingSlot{visibility:visible!important;background:#103d382d;color:transparent;box-shadow:inset 0 0 0 1px #8bd1bb42}
+.card.waitingSlot:after{content:"♠";position:absolute;color:#a7edd925}
+
+[hidden]{display:none!important}
+@media(min-width:1041px) and (max-width:1180px){.shell{grid-template-columns:minmax(0,1fr) 292px}.analysis,.feed{padding:14px}.seat{width:127px}.player{gap:5px}.player strong,.player .chips{font-size:13px}.portrait{width:36px;height:36px}.betline button{min-width:85px}.group button{padding:6px}.wager{font-size:12px}}
+@media(max-width:1040px){.shell{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr}.stage{height:clamp(510px,61vw,605px)}.bar{height:60px}.feed{min-height:280px}.stats{padding:16px}}
+@media(max-width:760px){.hideS{display:none!important}.bar,.row{gap:7px}.bar button,button,select{padding:8px 10px;font-size:13px}.lead{margin:12px 0}.lead h1{font-size:18px}.pill{font-size:11px;padding:4px 7px}.logo{font-size:19px}.logo i{width:30px;height:30px;font-size:24px}.side{grid-template-columns:1fr}.seat{width:110px;height:50px}.player{padding:4px;gap:4px;border-radius:11px}.portrait{width:30px;height:30px}.player strong,.player .chips{font-size:12px}.lvl{font-size:9px;right:1px;top:-9px}.dock{padding:12px}.betline{flex-wrap:wrap}.betline button{min-width:64px;flex:1;padding:11px 7px}.betline input[type=number]{width:76px}.group{gap:4px}.group button{padding:6px 7px}.slider{min-width:19%}.card{width:6.5cqw;font-size:3.2cqw}.pair .card{width:26px;font-size:13px}.seat .label{font-size:11px}.stageMark{font-size:10px}.wager{font-size:11px;gap:3px}.chip{width:13px;height:13px}.actionInfo{font-size:14px}.board{gap:4px}.seat:not(.hero):not(.top){left:clamp(60px,var(--x),calc(100% - 60px))}.stageMark.right{font-size:11px}#roster .slot{grid-template-columns:32px 1fr 1fr;gap:5px}#roster .slot>div{display:none}dialog{padding:14px}}
+@media(max-width:560px){.lead h1,.lead .sp,.lead .pill{display:none}.lead{justify-content:space-between}.lead button,.lead select{font-size:12px;padding:7px}.stage{height:533px}.seat{width:96px;height:45px}.player{gap:4px;padding:3px}.player .portrait{width:26px;height:26px}.player strong,.player .chips{font-size:11px}.seat:not(.hero):not(.top){left:clamp(53px,var(--x),calc(100% - 53px));top:var(--mobile)}.seat.top{top:8%}.seat.top .pair{left:calc(100% + 31px);bottom:3px}.pair .card{width:23px;font-size:11px}.seat.hero{width:127px;top:89%}.seat.hero .pair .card{width:37px;font-size:18px}.seat.hero .portrait{width:32px;height:32px}.seat.hero .player strong,.seat.hero .chips{font-size:13px}.dealer{width:18px;height:18px;line-height:15px;font-size:10px;left:-5px}.felt{inset:7% 3% 8%;border-radius:45%/35%}.board{top:48.6%}.board .card{width:10.4cqw;font-size:5.1cqw}.pot{top:38.2%}.street{top:57%}.stageMark.right{display:none}.stageMark{font-size:9px}.wager{left:var(--ma);top:var(--mb)}.betline .slider{order:-2;flex-basis:60%}.betline input{order:-1}.betline .primary{flex:1.4}.hideXS{display:none!important}.dock{min-height:156px}.logo{font-size:18px}.bar button{font-size:12px}.shell{gap:10px}.seat .label{top:calc(100% + 2px);padding:1px 5px}#roster select{width:100%;font-size:12px}.group button{font-size:11px}}
+
+.amount.bad{color:#ffa5a1}.oddsrow{display:grid;grid-template-columns:55px 56px 1fr 50px;align-items:center;gap:6px;margin-top:8px;font-size:13px}.oddsrow span{color:#c6d6ee}.oddsrow b:last-child{text-align:right;font-weight:600}.oddsrow div{height:6px;border-radius:4px;background:#293a50;overflow:hidden}.oddsrow i{display:block;height:100%;background:#61e8b8;border-radius:4px}.seat .label{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:560px){#roster .slot{grid-template-columns:32px 1fr 1fr}#roster .slot>div{display:block;grid-column:span 2}#roster .slot>select:first-of-type{grid-column:span 2}#roster .slot>div small{display:inline-block;margin-left:10px}.seat .label{font-size:10px}.player .lvl{font-size:8px}}
+
+.seat .label.win{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;width:max-content;max-width:100%;column-gap:.45em;line-height:1.15;padding:3px 7px;font-weight:650}
+.label.win b{font-weight:750}
+.label.win span{white-space:nowrap}
+.potHand{font-size:14px;color:var(--gold);font-weight:600;margin-top:5px}
+.winningHand{font-size:clamp(12px,1.66cqw,18px);font-weight:650;letter-spacing:.03em;text-transform:none;color:var(--gold);text-shadow:0 2px 6px #002a29}
+.shell:not(.settling) .revealTitle,.shell.settling .winningHand{display:none}
+.street:has(.winningHand){top:60%}
+@media(min-width:761px){.seat.hero .label.win{max-width:200px}}
+@media(max-width:760px){.seat .label.win{padding:2px 4px;line-height:1.07}.street:has(.winningHand){top:62%}.winningHand{font-size:12px;letter-spacing:0}}
+@media(max-width:560px){.street:has(.winningHand){top:60%}.winningHand{font-size:11px}}
+</style></head>
+<body><header><div class="bar"><div class="logo"><i>♠</i>River <span>Six</span></div><div class="sp"></div><button id="info" class="quiet hideXS">Как играть</button><button id="modeBtn">6 ботов</button><button id="configure" class="primary">Настроить стол</button></div></header>
+<main><div class="row lead"><h1>Техасский холдем</h1><span class="pill">Без лимита · 5 / 10</span><span class="pill hideS" id="mode"></span><div class="sp"></div><select id="speed" aria-label="Скорость ботов"><option value="5000">Ход за 5 с</option><option value="3000" selected>Ход за 3 с</option><option value="1650">Ход за 1,65 с</option><option value="860">Ход за 0,86 с</option><option value="300">Быстро</option><option value="55">Турбо</option></select><button id="pause">Ⅱ Пауза</button><button id="step">Шаг →</button><button id="openHands">История</button></div>
+<div class="shell"><section class="play box">
+<div class="stage" id="stage"><div class="felt"></div><div id="field"></div></div><div class="dock" id="dock"></div>
+</section>
+<aside class="side"><section class="analysis box" id="analysis"></section>
+<section class="feed box"><div class="tabs"><button class="on" data-tab="moves">Ход игры</button><button data-tab="bots">Участники</button><div class="sp"></div><button class="quiet" id="help" title="Правила и подсказки">?</button></div><div class="tabBody"><div class="inside" id="feed"></div></div></section></aside>
+</div>
+<section class="box stats mt"><div class="row"><h2>Статистика за столом</h2><span class="muted" id="num"></span><div class="sp"></div><button id="export" class="quiet">Скачать JSON ↓</button></div><div class="scroll" id="stats"></div><p class="note mt">VPIP — добровольное участие в торгах на префлопе. PFR — рейз на префлопе. Показатели обновляются после каждой раздачи.</p></section>
+<footer>Учебный стол · Виртуальные фишки · Сессия хранится в этой вкладке</footer></main>
+<dialog id="settings"><form id="setup"><div class="row"><h2>Новый стол</h2><div class="sp"></div><button type="button" class="quiet close" data-close>×</button></div><p>Настройте каждого соперника или выберите общую сложность.</p>
+<div class="row"><select id="control"><option value="me">Я и 5 ботов</option><option value="ai">6 ботов</option></select><select id="buy"><option value="500">Стек 500</option><option value="1000" selected>Стек 1 000</option><option value="2000">Стек 2 000</option></select><select id="preset"><option value="custom">Свои уровни</option><option value="mixed">Разные уровни</option><option value="easy">Простой стол</option><option value="mid">Средний стол</option><option value="pro">Сложный стол</option></select></div>
+<div id="roster" class="mt"></div><p class="note">Уровень влияет на точность оценки руки, учёт позиции и истории ставок. Стили можно менять независимо от уровня. Нумерация отражает настройки, а не проверенный рейтинг силы.</p><div class="row"><small>Новый стол сбросит фишки и статистику.</small><div class="sp"></div><button type="submit" class="primary">Начать игру</button></div></form></dialog>
+<dialog id="details"><div class="row"><h2 id="modalTitle"></h2><div class="sp"></div><button class="quiet close" data-close>×</button></div><div id="content"></div></dialog>
+<script>
+'use strict';
+const suitNames=['Старшая карта','Пара','Две пары','Тройка','Стрит','Флеш','Фулл-хаус','Каре','Стрит-флеш'];
+function showdown(cards){
+ const hist=Array(15).fill(0),s=cards.map(c=>c[1]),r=cards.map(c=>'--23456789TJQKA'.indexOf(c[0])).sort((a,b)=>b-a);
+ r.forEach(k=>hist[k]++);
+ let uniq=[...new Set(r)],flush=s.every(k=>k===s[0]);
+ let straight=uniq.length===5&&r[0]===r[4]+4?r[0]:r.join()==='14,5,4,3,2'?5:0;
+ uniq.sort((a,b)=>hist[b]-hist[a]||b-a);
+ let a=hist[uniq[0]],b=hist[uniq[1]],type=straight&&flush?8:a===4?7:a===3&&b===2?6:flush?5:straight?4:a===3?3:a===2&&b===2?2:a===2?1:0;
+ let digits=straight?[straight]:uniq;
+ return [type,...digits,...Array(5-digits.length).fill(0)].reduce((q,n)=>16*q+n,0)
+}
+function best7(cs){
+ let best=0;
+ for(let i=0;i<6;i++)for(let j=i+1;j<7;j++)best=Math.max(best,showdown(cs.filter((c,k)=>k!==i&&k!==j)));
+ return best
+}
+const scoreKnown=(()=>{
+ const SU=new Int32Array(4),straight=new Int8Array(8192),top=new Int32Array(8192),base=1<<20;
+ for(let b=0;b<8192;b++){
+  let t=0,j=16;for(let i=12;i>=0&&j>=0;i--)if(b&(1<<i)){t|=(i+2)<<j;j-=4}
+  top[b]=t;
+  for(let i=8;i>=0;i--)if((b>>i&31)===31){straight[b]=i+6;break}
+  if(!straight[b]&&((b&4111)===4111))straight[b]=5
+ }
+ const hi=x=>31-Math.clz32(x);
+ return function score(a,b,board){
+  SU.fill(0);let r=0,p=0,t=0,q=0;
+  for(let j=-2;j<5;j++){
+   let c=j===-2?a:j===-1?b:board[j],v=1<<(c>>2);
+   SU[c&3]|=v;q|=t&v;t|=p&v;p|=r&v;r|=v
+  }
+  let f=0;for(let j=0;j<4;j++)if(top[SU[j]]&15)f=SU[j];
+  if(f&&straight[f])return 8*base+straight[f];
+  if(q)return 7*base+(hi(q)<<4)+hi(r^q);
+  if(t){let x=hi(t),z=p^(1<<x);if(z)return 6*base+(x<<4)+hi(z)}
+  if(f)return 5*base+top[f];
+  if(straight[r])return 4*base+straight[r];
+  if(t)return 3*base+(hi(t)<<8)+(top[r^t]>>12);
+  if(p){
+   let u=hi(p),v=p^(1<<u);
+   if(v){let w=hi(v);return 2*base+(u<<8)+(w<<4)+hi(r^(1<<u)^(1<<w))}
+   return base+(u<<12)+(top[r^p]>>8)
+  }return top[r]
+ }
+})();
+function equityEngine(cards,N,rangeText='',samples=40000,fast=false){
+ const ranks='23456789TJQKA',suits='cdhs',known=cards.map(x=>4*ranks.indexOf(x[0])+suits.indexOf(x[1]));
+ if(![2,5,6,7].includes(cards.length)||new Set(known).size!==cards.length||cards.some(x=>!(/^[2-9TJQKA][cdhs]$/).test(x))||N<1||N>8)throw Error('Проверьте карты и число соперников');
+ const deck=Array.from({length:52},(_,i)=>i).filter(i=>!known.includes(i)),L=deck.length;
+ const board=new Int8Array(5);
+ board.set(known.slice(2));
+ const score=(a,b)=>scoreKnown(a,b,board);
+ let n=0,win=0,tie=0,eq=0,dist=Array(9).fill(0);
+ let ranges=rangeText.trim().toUpperCase().split(/[ ,]+/).filter(Boolean);
+ function allowed(a,b){
+  if(!ranges.length)return true;
+  let x=Math.max(a>>2,b>>2),y=Math.min(a>>2,b>>2),s=(a&3)===(b&3)?'S':'O';
+  return ranges.some(str=>{if(!/^[2-9TJQKA]{2}[SO]?\+?$/.test(str))throw Error('Пример диапазона — TT+, AJs+, AQo+');
+   let u=ranks.indexOf(str[0]),v=ranks.indexOf(str[1]),plus=str.endsWith('+');
+   if(u===v)return x===y&&(plus?x>=u:x===u);
+   return x===u&&y<x&&(plus?y>=v:y===v)&&(!'SO'.includes(str[2])||s===str[2])
+  })
+ }
+ let missing=7-known.length,exact=!fast&&N===1&&missing<=2;
+ let pairs=[];if(exact||ranges.length)for(let i=0;i<L;i++)for(let j=i+1;j<L;j++)if(allowed(deck[i],deck[j]))pairs.push([deck[i],deck[j]]);
+ if((exact||ranges.length)&&!pairs.length)throw Error('Нет доступных рук в диапазоне');
+ if(exact){
+  function run(a,b){
+   let h=score(known[0],known[1]),o=score(a,b);n++;dist[h>>20]++;
+   if(h>o){win++;eq++}else if(h===o){tie++;eq+=.5}
+  }
+  for(let [a,b] of pairs){
+   if(!missing)run(a,b);
+   else for(let j=0;j<L;j++)if(deck[j]!==a&&deck[j]!==b){
+    board[5-missing]=deck[j];
+    if(missing===1)run(a,b);
+    else for(let k=j+1;k<L;k++)if(deck[k]!==a&&deck[k]!==b){board[4]=deck[k];run(a,b)}
+   }
+  }
+ }else{
+  let seed=7281843;
+  function random(){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296}
+  const used=new Uint8Array(52),opp=new Int8Array(N*2);
+  outer:for(let attempt=0;n<samples;attempt++){
+   if(attempt>samples*15)throw Error('Слишком узкий диапазон для этого числа игроков');
+   if(ranges.length){
+    used.fill(0);
+    for(let i=0;i<2*N;i+=2){
+     let [a,b]=pairs[Math.floor(random()*pairs.length)];
+     if(used[a]||used[b])continue outer;
+     used[a]=used[b]=1;opp[i]=a;opp[i+1]=b
+    }
+    for(let j=0;j<missing;j++){let c;do{c=deck[Math.floor(random()*L)]}while(used[c]);used[c]=1;board[4-j]=c}
+   }else{
+    for(let j=0;j<missing+N*2;j++){
+     let k=j+Math.floor(random()*(L-j)),v=deck[k];deck[k]=deck[j];deck[j]=v;
+     if(j<missing)board[4-j]=v;else opp[j-missing]=v
+    }
+   }
+   let h=score(known[0],known[1]),split=1;
+   n++;dist[h>>20]++;
+   for(let j=0;j<2*N;j+=2){
+    let o=score(opp[j],opp[j+1]);if(o>h)continue outer;if(o===h)split++
+   }
+   if(split===1)win++;else tie++;eq+=1/split
+  }
+ }
+ return {win:win/n,tie:tie/n,loss:(n-win-tie)/n,eq:eq/n,opp:(1-eq/n)/N,dist:dist.map(v=>v/n),n,exact}
+}
+const streets=['Префлоп','Флоп','Тёрн','Ривер'],BB=10,SB=5;
+const personalities=[
+ {name:'Феликс',type:'Блефующий',desc:'Атакует после чеков, любит забирать небольшие банки и иногда ставит с пустой рукой.',loose:.08,agg:.66,bluff:.32,stick:.01,size:.66},
+ {name:'Ника',type:'Осторожная',desc:'Ждёт сильных карт. Не любит большие банки со средней рукой и редко блефует.',loose:-.13,agg:.37,bluff:.028,stick:-.05,size:.46},
+ {name:'Борис',type:'Любит коллы',desc:'Часто смотрит флоп, охотно доходит до вскрытия. Повышает в основном с сильными руками.',loose:.19,agg:.16,bluff:.018,stick:.13,size:.41},
+ {name:'Майя',type:'Ловушки',desc:'Скрывает силу руки за чеками. Даёт соперникам поставить первыми и отвечает чек-рейзом.',loose:-.025,agg:.53,bluff:.095,stick:.045,size:.78},
+ {name:'Лев',type:'Напористый',desc:'Разыгрывает широкий диапазон, часто повышает префлоп и давит крупными ставками.',loose:.13,agg:.89,bluff:.23,stick:.025,size:.89},
+ {name:'София',type:'Расчётливая',desc:'Выбирает сильные стартовые руки. Расширяет диапазон в позиции и активно ставит на вэлью.',loose:-.07,agg:.74,bluff:.09,stick:0,size:.58}
+];
+const levels=['Новичок','Любитель','Регуляр','Тактик','Эксперт','Мастер'];
+const all=()=>[0,1,2,3,4,5],sum=xs=>xs.reduce((a,b)=>a+b,0),clamp=(n,a,b)=>Math.max(a,Math.min(n,b)),after=(i,k=1)=>(i+k+6)%6;
+const words={sb:'Малый блайнд',bb:'Большой блайнд',call:'Колл',check:'Чек',fold:'Фолд',raise:'Рейз',bet:'Ставка',back:'Возврат'};
+function freshStats(){return {hands:0,profit:0,vpip:0,pfr:0,win:0,bet:0,call:0,raise:0,check:0,fold:0,faced:0,vsFold:0,show:0}}
+function tableState(config){
+ return {cfg:structuredClone(config),stats:all().map(freshStats),stacks:all().map(()=>config.buy),id:0,button:config.start??2,archive:[]}
+}
+function shuffled(random){
+ let deck=Array.from('23456789TJQKA',r=>Array.from('shdc',s=>r+s)).flat();
+ for(let i=51;i>0;i--){let j=Math.floor(random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
+ return deck
+}
+function deal(T,random=Math.random){
+ if(T.h&&!T.h.done)throw Error('Раздача ещё идёт');
+ if(T.id)T.button=after(T.button);
+ const deck=shuffled(random);
+ let rebuy=[];
+ T.stacks.forEach((v,i)=>{if(v===0){T.stacks[i]=T.cfg.buy;rebuy.push(i)}});
+ const h=T.h={id:++T.id,btn:T.button,stage:0,board:[],deck,events:[],pots:[],paid:all().map(()=>0),done:false,actor:-1,price:BB,increment:BB,rebuy,starting:T.stacks.slice(),pending:all(),players:all().map(i=>({i,chips:T.stacks[i],cards:deck.splice(0,2),fold:false,round:0,total:0,acted:null,last:null}))};
+ for(let k=1;k<=2;k++){const p=h.players[after(h.btn,k)];pay(h,p,k===1?'sb':'bb',Math.min(p.chips,k===1?SB:BB))}
+ route(T,after(h.btn,2));return h
+}
+const pot=h=>sum(h.players.map(p=>p.total)),live=h=>h.players.filter(p=>!p.fold);
+function pay(h,p,key,add){
+ let e={stage:h.stage,i:p.i,key,add,total:p.round+add,allin:add>0&&p.chips===add,price:h.price,pot:pot(h)};
+ p.round+=add;p.total+=add;p.chips-=add;p.last=e;h.events.push(e);return e
+}
+function legal(h){
+ if(h.done||h.actor<0)return null;
+ let p=h.players[h.actor],cap=p.round+p.chips,due=Math.max(0,h.price-p.round),call=Math.min(p.chips,due);
+ let reopened=p.acted===null||h.price-p.acted>=h.increment;
+ let canRaise=cap>h.price&&reopened&&live(h).some(q=>q!==p&&q.chips+q.round>h.price);
+ let min=h.price+h.increment;
+ return {due,call,canRaise,min:Math.min(min,cap),full:min,cap,price:h.price,invested:p.round,pot:pot(h)}
+}
+function apply(T,m){
+ const h=T.h,l=legal(h);if(!l)throw Error('Нет хода');
+ const i=h.actor,p=h.players[i];
+ if(m.type==='fold'){
+  if(!l.due)throw Error('Можно сыграть чек');
+  p.fold=true;pay(h,p,'fold',0)
+ }else if(m.type==='call'){
+  pay(h,p,l.call?'call':'check',l.call)
+ }else if(m.type==='raise'&&l.canRaise&&Number.isInteger(m.to)&&m.to>=l.min&&m.to<=l.cap){
+  let increase=m.to-h.price;
+  pay(h,p,h.price?'raise':'bet',m.to-p.round);
+  if(increase>=h.increment)h.increment=increase;
+  h.price=m.to;h.pending=live(h).filter(q=>q.chips>0&&q.round<m.to).map(q=>q.i)
+ }else throw Error('Недопустимый размер ставки');
+ p.acted=h.price;h.pending=h.pending.filter(x=>x!==i);route(T,i)
+}
+function route(T,from){
+ const h=T.h;
+ for(;;){
+  let alive=live(h),can=alive.filter(p=>p.chips);
+  if(alive.length===1)return settle(T);
+  let waiting=can.filter(p=>h.pending.includes(p.i)&&(can.length>1||p.round<Math.max(...alive.map(q=>q.round))));
+  if(waiting.length){
+   h.actor=all().map(i=>after(from,i+1)).find(i=>waiting.some(p=>p.i===i));return
+  }
+  if(h.stage===3)return settle(T);
+  h.stage++;h.board.push(...h.deck.splice(0,h.stage===1?3:1));h.increment=BB;h.price=0;h.pending=all();
+  for(let p of h.players){p.round=0;p.acted=null;if(!p.fold&&p.chips)p.last=null}
+  from=h.btn
+ }
+}
+function award(h){
+ const alive=live(h),rank=alive.length===1?{}:Object.fromEntries(alive.map(p=>[p.i,best7(p.cards.concat(h.board))]));
+ let prev=0;
+ for(let limit of [...new Set(h.players.map(p=>p.total))].filter(Boolean).sort((a,b)=>a-b)){
+  const group=h.players.filter(p=>p.total>=limit),amount=(limit-prev)*group.length;
+  prev=limit;
+  if(group.length===1){
+   const q=group[0];q.total-=amount;q.chips+=amount;q.round=Math.max(0,q.round-amount);
+   h.events.push({stage:h.stage,key:'back',i:q.i,add:amount,total:q.round});continue
+  }
+  let candidates=group.filter(p=>!p.fold);
+  if(!candidates.length)throw Error('Некому присудить банк');
+  let score=Math.max(...candidates.map(p=>rank[p.i]??0));
+  let ids=candidates.filter(p=>(rank[p.i]??0)===score).map(p=>p.i).sort((a,b)=>after(a,-h.btn-1)-after(b,-h.btn-1));
+  let last=h.pots.at(-1),eligible=candidates.map(p=>p.i).join(',');
+  if(last&&last.eligible===eligible){last.amount+=amount;continue}
+  h.pots.push({amount,ids,score,eligible})
+ }
+ for(let {amount,ids} of h.pots)ids.forEach((i,j)=>{h.paid[i]+=Math.floor(amount/ids.length)+Number(j<amount%ids.length)});
+ if(sum(h.paid)!==pot(h))throw Error('Ошибка распределения банка')
+}
+function settle(T){
+ const h=T.h;h.actor=-1;h.done=true;award(h);
+ for(let p of h.players){
+  let i=p.i,s=T.stats[i],moves=h.events.filter(e=>e.i===i&&!['sb','bb','back'].includes(e.key));
+  s.hands++;s.win+=Number(h.paid[i]>0);s.profit+=h.paid[i]-p.total;
+  s.show+=Number(live(h).length>1&&!p.fold);
+  s.vpip+=Number(moves.some(e=>!e.stage&&e.add));s.pfr+=Number(moves.some(e=>!e.stage&&e.key==='raise'));
+  for(let e of moves){s[e.key]++;if(e.price>e.total-e.add&&(e.stage||e.price>BB)){s.faced++;if(e.key==='fold')s.vsFold++}}
+  p.chips+=h.paid[i];T.stacks[i]=p.chips
+ }
+ T.archive.push({id:h.id,button:h.btn,board:h.board,events:h.events,pots:h.pots,starting:h.starting,ending:T.stacks.slice(),paid:h.paid,shown:h.players.map(p=>p.i===0&&!T.cfg.watch||!p.fold&&live(h).length>1?p.cards:null)});
+ if(T.archive.length>500)T.archive.shift()
+}
+const startValues=(()=>{
+ const deck=shuffled(()=>.5),values=[];
+ function rank(a,b){
+  const u='--23456789TJQKA'.indexOf(a[0]),v='--23456789TJQKA'.indexOf(b[0]),hi=Math.max(u,v),lo=Math.min(u,v),gap=hi-lo;
+  if(!gap)return 13+hi*1.12;
+  return hi+.51*lo+(a[1]===b[1]?2.1:0)+(gap===1?1.35:gap===2?.55:0)+(hi===14?1.35:0)
+ }
+ for(let i=0;i<52;i++)for(let j=i+1;j<52;j++)values.push(rank(deck[i],deck[j]));
+ return cards=>values.filter(x=>x>rank(...cards)).length/1326
+})();
+function botView(T){
+ const h=T.h,i=h.actor;
+ return {i,legal:legal(h),cards:h.players[i].cards.slice(),stage:h.stage,board:h.board.slice(),position:after(i,-h.btn),
+  active:live(h).length,canAct:live(h).filter(p=>p.chips).length,
+  previous:T.stats.map(s=>({...s})),moves:h.events.map(e=>({...e})),profile:{...T.cfg.seats[i]}}
+}
+function decide(v,random=Math.random){
+ const {cards,stage,board,profile,moves,i,position,active,canAct}=v,l=v.legal;
+ const t=personalities[profile.style],skill=(profile.level-1)/5;
+ const call={type:'call'},drop=l.due?{type:'fold'}:call;
+ const raises=moves.filter(e=>e.stage===stage&&['raise','bet'].includes(e.key));
+ const last=raises.at(-1),caller=last&&v.previous[last.i];
+ const pos=[1,-.8,-.4,-1,-.28,.6][position];
+ const bias=caller&&caller.hands>=6?clamp((caller.pfr+3)/(caller.hands+15)-.18,-.12,.15)*skill:0;
+ const err=(random()+random()-1)*(.36-.32*skill);
+ const risk=l.call/(l.pot+l.call);
+ function raise(wanted){
+  if(!l.canRaise)return call;
+  let to=clamp(Math.round(wanted),l.min,l.cap);if(to>l.cap*.83)to=l.cap;
+  return {type:'raise',to}
+ }
+ if(!stage){
+  let top=startValues(cards);
+  let perceived=clamp(top+err,0,1);
+  let limit=.32+t.loose+skill*pos*.10+(1-skill)*.115;
+  if(!raises.length){
+   if(perceived>limit&&random()>t.bluff*.46)return drop;
+   if(l.canRaise&&(perceived<.026||random()<t.agg*(1.07+skill*.26))&&!(profile.style===3&&perceived<.045&&random()<.58)){
+    let limps=moves.filter(e=>e.key==='call').length;
+    return raise(BB*(1.85+1.5*t.size+limps*.72+random()*.46))
+   }
+   return call
+  }
+  let defend=limit*.69+((position===2||position===0)?.07:0)+t.stick+bias-(risk-.24)*(.72+skill*.28)-.055*(raises.length-1)-.034*Math.log2(Math.max(1,l.price/(3*BB)));
+  let premium=.012+(.045+t.loose*.07)/raises.length;
+  if(perceived<Math.max(.013,premium)||random()<t.bluff*.15/raises.length&&perceived<.21){
+   if(l.canRaise&&raises.length<4&&(perceived<.014||random()<.4+t.agg*.6))return raise(l.price*(2.15+t.size+.4*random()));
+   return call
+  }
+  if(perceived>Math.max(.022,defend)&&random()>.08*(1-skill))return drop;
+  return call
+ }
+ const samples=[72,145,260,470,820,1550][profile.level-1];
+ let eq=equityEngine([...cards,...board],active-1,'',samples,true).eq;
+ let checked=moves.some(e=>e.stage===stage&&e.i===i&&e.key==='check');
+ let lead=1/active;
+ let texture=board.some(a=>board.filter(b=>a[1]===b[1]).length>=3);
+ let pressure=(.035+.035*stage+.046*(raises.length-1)+.09*(l.call/Math.max(1,l.pot))+(texture?.015:0))*skill;
+ let adjusted=clamp(eq+err+(1-skill)*.055+pos*.02*skill+(l.due?bias-pressure:0),0,1);
+ let size=t.size*(.8+random()*.45)+(skill>.5&&eq>.88?.11:0);
+ let bet=()=>raise(l.price+(l.pot+l.call)*size);
+ let canBluff=canAct===active&&raises.length<2;
+ let bluff=canBluff?t.bluff*(1+pos*.33)/(active-1):0;
+ if(!l.due){
+  if(!l.canRaise)return call;
+  if(profile.style===3&&eq>lead+.18&&stage<3&&random()<.7)return call;
+  if(adjusted>lead+.09&&random()<t.agg*.84+adjusted*.29||adjusted<lead&&random()<bluff)return bet();
+  return call
+ }
+ if(l.canRaise&&raises.length<3){
+  let strong=Math.max(.56,lead+.23)+raises.length*.025;
+  if(adjusted>strong&&random()<t.agg+.11+(checked&&profile.style===3?.43:0))return bet();
+  if(adjusted<lead&&random()<bluff*.26)return bet()
+ }
+ let margin=.035+(active-2)*.012+(stage===3?0:.018)-t.stick;
+ if(adjusted>=risk+margin||random()<(1-skill)*.08)return call;
+ return drop
+}
+// Omniscient spectator display. The policy module only receives botView().
+let equityMemo;
+function revealedOdds(h){
+ const alive=live(h),key=[h.id,h.board,...alive.map(p=>p.cards)].join('/');
+ if(equityMemo?.key===key)return equityMemo;
+ let remaining=shuffled(()=>.5).filter(c=>!h.board.includes(c)&&!alive.some(p=>p.cards.includes(c)));
+ let missing=5-h.board.length,values=all().map(()=>0),n=0;
+ function trial(board){
+  let high=0,winners=[];
+  for(let p of alive){
+   let score=best7([...p.cards,...board]);
+   if(score>high){winners=[p.i];high=score}else if(score===high)winners.push(p.i)
+  }
+  for(let i of winners)values[i]+=1/winners.length;n++
+ }
+ if(missing===0)trial(h.board);
+ if(missing===1)for(let c of remaining)trial([...h.board,c]);
+ if(missing===2)for(let i=1;i<remaining.length;i++)for(let j=0;j<i;j++)trial([...h.board,remaining[i],remaining[j]]);
+ if(missing===5){
+  const rank='23456789TJQKA',suits='cdhs';
+  const pool=remaining.map(c=>4*rank.indexOf(c[0])+suits.indexOf(c[1]));
+  const hands=alive.map(p=>p.cards.map(c=>4*rank.indexOf(c[0])+suits.indexOf(c[1])));
+  let seed=986797;
+  for(let j=0;j<8000;j++){
+   for(let q=0;q<5;q++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    let k=q+Math.floor(seed/4294967296*(pool.length-q));
+    [pool[k],pool[q]]=[pool[q],pool[k]]
+   }
+   let high=-1,win=[];
+   for(let i=0;i<hands.length;i++){
+    let score=scoreKnown(hands[i][0],hands[i][1],pool);
+    if(score>high){high=score;win=[i]}else if(score===high)win.push(i)
+   }
+   for(let i of win)values[alive[i].i]+=1/win.length;n++
+  }
+ }
+ return equityMemo={key,values:values.map(x=>x/n),n,exact:missing<3}
+}
+// One persistent layer per visible table. A redraw replaces targets, never the cards in flight.
+const cardViews=new WeakMap(),dealtHands=new WeakSet();
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function clearCards(root){
+ const view=cardViews.get(root);
+ if(!view)return;
+ for(const job of view.jobs.values())job.stop();
+ view.layer.remove();
+ view.panel.classList.remove('opening','settling');
+ cardViews.delete(root);
+}
+function showCards(root,h,mini=false){
+ let view=cardViews.get(root);
+ const fresh=view?.hand!==h;
+ if(fresh){
+  clearCards(root);
+  const layer=document.createElement('div');
+  layer.className='dealingLayer';layer.setAttribute('aria-hidden','true');
+  view={hand:h,layer,panel:mini?root:root.closest('.shell'),slots:new Map(),jobs:new Map()};
+  cardViews.set(root,view)
+ }
+ const {jobs,layer,panel}=view;
+ if(!layer.isConnected)root.append(layer);
+ const dealing=fresh&&!mini&&!dealtHands.has(h)&&h.events.length===2&&!h.done;
+ if(!mini)dealtHands.add(h);
+ const slots=new Map();
+ root.querySelectorAll(mini?'.tinyCards>.card':'.board>.card').forEach((el,j)=>{
+  if(h.board[j])slots.set('board'+j,{el,value:h.board[j],j,board:true})
+ });
+ if(!mini)for(const seat of root.querySelectorAll('.seat')){
+  const i=+seat.querySelector('[data-person]').dataset.person;
+  seat.querySelectorAll('.pair>.card').forEach((el,j)=>{
+   slots.set(i+'-'+j,{el,value:el.classList.contains('back')?'back':h.players[i].cards[j],i,j})
+  })
+ }
+ const previous=view.slots;view.slots=slots;
+ const speed=Number($('speed').value),scale=Math.min(1,speed/2000)*(mini?.68:1);
+ const enabled=!reduceMotion.matches&&!!Element.prototype.animate;
+ const sync=()=>{
+  panel.classList.toggle('opening',jobs.size>0);
+  panel.classList.toggle('settling',h.done&&jobs.size>0)
+ };
+ for(const [key,job] of jobs){
+  const next=slots.get(key);
+  if(!enabled||next?.value!==previous.get(key)?.value)job.stop();
+  else{job.target=next.el;next.el.style.visibility='hidden';next.el.classList.toggle('waitingSlot',job.waiting)}
+ }
+ if(!enabled){sync();return}
+ const plans=[];
+ let boardEnd=0;
+ for(const [key,slot] of slots){
+  const before=previous.get(key)?.value;
+  if(before===slot.value)continue;
+  const {j,i,board}=slot;
+  if(board){
+   if(fresh)continue;
+   // The flop lands as a row. A forced runout still deals the turn and river separately.
+   const start=j<3?j*106:boardEnd,travel=340;
+   const turn=j<3?565+j*148:start+travel+40;
+   boardEnd=turn+435+100;
+   plans.push({key,slot,start,travel,turn,from:'back'})
+  }else if(dealing){
+   const n=h.players.length,order=(i-h.btn+n-1)%n+j*n;
+   const start=order*(n===9?64:82),travel=365;
+   const turn=(2*n-1)*(n===9?64:82)+travel+40+j*128;
+   plans.push({key,slot,start,travel,turn,from:'back'})
+  }else if(before){
+   const turn=boardEnd+((i-h.btn+h.players.length-1)%h.players.length)*41+j*105;
+   plans.push({key,slot,start:0,travel:0,turn,from:before})
+  }
+ }
+ if(!plans.length){sync();return}
+ const rect=layer.getBoundingClientRect();
+ const sourceX=rect.width*.5,sourceY=rect.height*(mini?.23:.265);
+ if(dealing){
+  const deck=document.createElement('div');
+  deck.className='card back pack';deck.textContent='✦';layer.append(deck);
+  const duration=(Math.max(...plans.map(p=>p.start))+230)*scale;
+  const fade=deck.animate([{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.8},{opacity:0}],{duration,fill:'both'});
+  fade.onfinish=()=>deck.remove()
+ }
+ // Read the final geometry together before drawing the moving copies.
+ for(const plan of plans){
+  const el=plan.slot.el,r=el.getBoundingClientRect(),s=getComputedStyle(el);
+  Object.assign(plan,{x:r.left+r.width/2-rect.left,y:r.top+r.height/2-rect.top,
+   width:s.width,height:s.height,font:s.fontSize,radius:s.borderRadius,tilt:s.transform==='none'?'rotate(0deg)':s.transform})
+ }
+ for(const plan of plans){
+  const {slot,key,start,travel,turn,from,width,height,font,radius,tilt,x,y}=plan;
+  const flip=from!==slot.value;
+  const piece=document.createElement('div');
+  piece.className='movingCard';
+  Object.assign(piece.style,{width,height,fontSize:font,borderRadius:radius,left:x+'px',top:y+'px'});
+  piece.innerHTML='<div class="hinge">'+card(from)+(flip?card(slot.value):'')+'</div>';
+  layer.append(piece);slot.el.style.visibility='hidden';
+  const hinge=piece.firstElementChild,animations=[];
+  piece.style.transform='translate(-50%,-50%) '+tilt;
+  if(travel){
+   const dx=sourceX-x,dy=sourceY-y,sign=dx>0?1:-1;
+   const pose=(u,v,a,z)=>'translate(-50%,-50%) translate('+u+'px,'+v+'px) rotate('+a+'deg) scale('+z+') '+tilt;
+   animations.push(piece.animate([
+    {transform:pose(dx,dy,sign*22,.68),opacity:0,offset:0},
+    {opacity:1,offset:.12},
+    {transform:pose(dx*.36,dy*.36-(mini?5:19),sign*9,1.04),offset:.5},
+    {transform:pose(0,0,0,1),opacity:1,offset:1}
+   ],{delay:start*scale,duration:travel*scale,easing:'cubic-bezier(.27,.57,.36,1)',fill:'both'}))
+  }
+  if(flip){
+   animations.push(hinge.animate([
+    {transform:'translateY(0) rotateY(0deg) scale(1)'},
+    {transform:'translateY(-9%) rotateY(90deg) scale(1.11)',offset:.5},
+    {transform:'translateY(0) rotateY(180deg) scale(1)'}
+   ],{delay:turn*scale,duration:435*scale,easing:'cubic-bezier(.35,.03,.24,1)',fill:'both'}))
+  }
+  const job={target:slot.el,waiting:!!slot.board,stop(){
+   if(jobs.get(key)!==job)return;
+   jobs.delete(key);job.target.style.visibility='';job.target.classList.remove('waitingSlot');piece.remove();
+   for(const a of animations)a.cancel();
+   sync()
+  }};
+  if(slot.board){
+   slot.el.classList.add('waitingSlot');
+   animations[0].onfinish=()=>{job.waiting=false;job.target.classList.remove('waitingSlot')}
+  }
+  jobs.set(key,job);
+  animations.at(-1).onfinish=job.stop
+ }
+ sync()
+}
+const $=id=>document.getElementById(id);
+let T,paused=false,timer=null,tab='moves',see=false,autoNext=false,busy=false,configDraft,initial=true,batchLeft=0;
+const presetLevels={mixed:[3,1,2,4,5,6],easy:[2,1,1,2,1,2],mid:[3,3,4,3,4,3],pro:[6,5,5,6,6,5]};
+const def={buy:1000,watch:false,start:3,seats:all().map(i=>({style:i,level:presetLevels.mixed[i]}))};
+const pct=x=>(x*100).toFixed(1).replace('.',',')+'%',num=x=>x.toLocaleString('ru-RU'),plus=x=>(x>0?'+':'')+num(x);
+const posNames=['BTN','SB','BB','UTG','HJ','CO'];
+const pos=i=>posNames[after(i,-T.button)],me=i=>i===0&&!T.cfg.watch,profile=i=>personalities[T.cfg.seats[i].style],nameOf=i=>me(i)?'Вы':personalities[i].name;
+const glyph={s:'♠',c:'♣',h:'♥',d:'♦'},pretty=c=>(c[0]==='T'?'10':c[0])+glyph[c[1]];
+const suits=cs=>cs.map(pretty).join(' ');
+const cache=new Map();
+function avatar(i){
+ if(i===-1)return '<svg class="portrait" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#225d5b"/><path d="M32 10C27 20 12 27 12 37a11 11 0 0 0 18 8l-5 9h14l-5-9a11 11 0 0 0 18-8C52 27 37 20 32 10" fill="#82f7cd"/></svg>';
+ const bg=['#417e93','#a26a97','#7372bc','#bb774f','#368579','#526798'][i],hair=['#213048','#47243c','#7e482c','#161f32','#182337','#a13f2d'][i],skin=['#dca27b','#f4be99','#edb78a','#b97857','#bc7953','#f7c4a4'][i];
+ const cuts=['M12 30Q6 10 24 11L23 5L35 9L46 5Q60 18 50 32L43 19Q28 26 19 21L15 34Z','M11 45Q2 22 17 11Q29 1 43 9Q63 16 53 53L46 47L45 22Q27 14 18 29L15 51Z','M11 32Q8 23 14 16Q12 7 28 8Q46 1 52 18L51 31L46 24Q40 13 22 21L17 31Z','M10 41C2 45 4 31 7 27C0 16 16 11 17 13C15 3 35 1 38 7C48 0 56 13 54 18C65 21 55 42 51 39L46 25Q32 26 24 16Q22 25 15 26L14 44Z','M12 31Q6 7 31 8Q58 6 52 30L45 20Q30 24 17 19L16 32Z','M9 49Q0 24 16 10Q30 0 45 10Q61 20 54 50L45 44L45 25L33 17Q30 27 17 30L16 49Z'][i];
+ return '<svg class="portrait" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="'+bg+'"/><path d="M3 70Q5 48 32 49Q58 49 61 70" fill="'+hair+'"/><path d="M25 42h14v11q-7 10-14 0Z" fill="'+skin+'"/><rect x="14" y="12" width="36" height="39" rx="17" fill="'+skin+'"/><path fill="'+hair+'" d="'+cuts+'"/><g fill="none" stroke="'+hair+'" stroke-width="2.4" stroke-linecap="round"><path d="M20 30l6 -1m12 0l6 1M24 34v2m16 -2v2"/>'+(i===2||i===5?'<path d="M32 34h-3m3 0h3"/><circle cx="23" cy="35" r="6"/><circle cx="41" cy="35" r="6"/>':'')+'</g>'+(i===4?'<path d="M14 31Q20 45 32 39Q44 45 50 31Q49 54 32 54Q14 53 14 31" fill="'+hair+'"/>':'')+'<path d="M27 43q5 '+[5,0,4,3,2,3][i]+' 10 -1" stroke="'+(i===4?'#ecaa8f':'#8c4544')+'" fill="none" stroke-linecap="round" stroke-width="2"/></svg>'
+}
+const avatarSet=[-1,...all()].map(avatar);
+function face(i){return avatarSet[me(i)?0:i+1]}
+function card(c){
+ if(!c)return '<div class="card ghost">♠</div>';
+ if(c==='back')return '<div class="card back">✦</div>';
+ return '<div class="card '+('hd'.includes(c[1])?'red':'')+'">'+(c[0]==='T'?'10':c[0])+'<b>'+glyph[c[1]]+'</b></div>'
+}
+// Use the score that actually won each pot. Zero means the hand ended by folds.
+function combination(score,full=false){
+ if(!score)return 'Без вскрытия';
+ const category=score>>20,high=(score>>16)&15;
+ const name=category===8&&high===14?'Роял-флеш':suitNames[category];
+ if(!full)return name;
+ const faces=['','','2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+ const pattern=['11111','2111','221','311','','11111','32','41',''][category];
+ const five=pattern?Array.from(pattern,(n,i)=>Array(+n).fill(faces[(score>>(16-4*i))&15])).flat()
+  :Array.from({length:5},(_,i)=>faces[high-4+i]||'A');
+ return name+' · '+five.join(' ');
+}
+function winLabel(h,i){
+ const score=h.pots.find(q=>q.ids.includes(i))?.score;
+ return (score?'<span>'+combination(score)+'</span>':'')+'<b>+'+num(h.paid[i])+'</b>';
+}
+function eventLabel(e){return e.allin?'Олл-ин':words[e.key]}
+function eventSize(e){return e.key==='raise'||e.key==='bet'?e.total:e.add}
+function table(headers,rows){return '<table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function felt(){
+ const h=T.h,coords=[[50,89,89,50,65,50,65],[12,70,72,26,65,36,68],[12,32,28,26,35,36,29],[50,10,8,50,24,50,21],[88,32,28,74,35,64,29],[88,70,72,74,65,64,68]];
+ const main=h.done&&h.pots[0].score;
+ const street=main?'<span class="revealTitle">Вскрытие</span><span class="winningHand">'+combination(main,true)+'</span>':h.done?'Без вскрытия':streets[h.stage];
+ let html='<div class="stageMark">Раздача № '+h.id+'</div><div class="stageMark right">6 игроков · 5 / 10</div>';
+ html+='<div class="pot center"><i class="chip high"></i><span>Банк</span> <b>'+num(pot(h))+'</b></div><div class="board center">'+[0,1,2,3,4].map(i=>card(h.board[i])).join('')+'</div><div class="street center">'+street+'</div>';
+ for(let p of h.players){
+  let i=p.i,[x,y,m,a,b,ma,mb]=coords[i],win=h.paid[i]>0,turn=h.actor===i;
+  const open=me(i)||T.cfg.watch&&see||h.done&&live(h).length>1&&!p.fold;
+  let last=p.last,s=win?winLabel(h,i):p.fold?'Фолд':turn?me(i)?'Ваш ход':'Ходит':last?(['sb','bb'].includes(last.key)&&!last.allin?pos(i):eventLabel(last))+(eventSize(last)?' '+num(eventSize(last)):''):pos(i);
+  if(!win&&h.done&&!p.fold)s=live(h).length>1?combination(best7([...p.cards,...h.board])):'';
+  let pair=!p.fold||me(i)?'<div class="pair" style="opacity:'+(p.fold?.44:1)+'">'+p.cards.map(c=>card(open?c:'back')).join('')+'</div>':'';
+  html+='<div class="seat '+(turn?'turn ':'')+(win?'won ':'')+(p.fold?'folded ':'')+(i===0?'hero ':i===3?'top ':'')+'" style="--x:'+x+'%;--y:'+y+'%;--mobile:'+m+'%">'+pair+
+  '<button class="player" data-person="'+i+'" title="'+nameOf(i)+' · '+pos(i)+(me(i)?'':' · '+profile(i).type)+'">'+face(i)+'<div><strong>'+nameOf(i)+'</strong><span class="chips" data-before="'+num(p.chips-h.paid[i])+'">'+num(p.chips)+'</span></div><span class="lvl">'+(me(i)?pos(i):'Ур. '+T.cfg.seats[i].level)+'</span>'+(i===h.btn?'<span class="dealer">D</span>':'')+'</button><span class="label '+(turn?'act':win?'win':p.fold?'out':'')+'">'+s+'</span></div>';
+  if(!h.done&&p.round)html+='<span class="wager" style="--a:'+a+'%;--b:'+b+'%;--ma:'+ma+'%;--mb:'+mb+'%"><i class="chip '+(p.round>=200?'high':p.round>=40?'mid':'')+'"></i>'+num(p.round)+'</span>'
+ }
+ $('field').innerHTML=html;showCards($('stage'),h)
+}
+function analyze(){
+ const h=T.h,p=h.players[0],N=live(h).length-1,who=nameOf(0);
+ let toggle=T.cfg.watch?'<button class="quiet" id="reveal">'+(see?'Скрыть карты':'Открыть карты')+'</button>':'<span class="pill">'+pos(0)+'</span>';
+ let html='<div class="row"><h2>'+(h.done?'Результат':T.cfg.watch?(see?'Эквити игроков':'Шансы Феликса'):'Ваши шансы')+'</h2><div class="sp"></div>'+toggle+'</div>';
+ if(h.done){
+  let delta=h.paid[0]-p.total;
+  html+='<div class="mt smallcaps">Итог · '+who+'</div><div class="amount '+(delta<0?'bad':'')+'">'+plus(delta)+'</div>'+
+   h.pots.map((q,i)=>'<div class="sep"></div><div class="row"><small>'+(i?'Побочный '+i:q.ids.length>1?'Делёжка банка':'Основной банк')+'</small><div class="sp"></div><strong>'+q.ids.map(nameOf).join(', ')+' · '+num(q.amount)+'</strong></div><div class="potHand">'+combination(q.score,true)+'</div>').join('')
+
+ }else if(T.cfg.watch&&see){
+  const r=revealedOdds(h);
+  html+='<div class="mt">'+live(h).sort((a,b)=>r.values[b.i]-r.values[a.i]).map(q=>'<div class="oddsrow"><b>'+nameOf(q.i)+'</b><span>'+suits(q.cards)+'</span><div><i style="width:'+100*r.values[q.i]+'%"></i></div><b>'+pct(r.values[q.i])+'</b></div>').join('')+'</div><div class="sep"></div><small>'+(r.exact?'Перебор':'Симуляции')+' · '+num(r.n)+' · По открытым рукам. Без учёта побочных банков и сброшенных карт.</small>'
+ }else if(p.fold){
+  html+='<div class="mt"><h3>Карты сброшены</h3><p class="note mt">'+suits(p.cards)+' · Вложено '+num(p.total)+' фишек. Осталось игроков — '+live(h).length+'.</p></div>'
+ }else{
+  let key=p.cards.concat(h.board).join()+'/'+N;
+  if(!cache.has(key)){if(cache.size>240)cache.clear();cache.set(key,equityEngine(p.cards.concat(h.board),N))}
+  const r=cache.get(key),colors=['#61e8b8','#ffce7e','#9295db'],rates=[r.win,r.tie,r.loss];
+  html+='<div class="row mt"><div><div class="smallcaps">Эквити</div><div class="amount">'+pct(r.eq)+'</div></div><div class="sp"></div><div style="text-align:right"><small>Соперников — '+N+'</small><br><small>'+(r.exact?'Перебор':'Симуляции')+' · '+num(r.n)+'</small></div></div><div class="dist">'+rates.map((v,i)=>'<i style="width:'+v*100+'%;background:'+colors[i]+'"></i>').join('')+'</div><div class="three">'+rates.map((v,i)=>'<div><small><i class="dot" style="background:'+colors[i]+'"></i>'+['Победа','Делёжка','Поражение'][i]+'</small><b>'+pct(v)+'</b></div>').join('')+'</div><div class="sep"></div><small>Против случайных рук. Стили и закрытые карты соперников в расчёт не входят.</small>'
+ }
+ $('analysis').innerHTML=html
+}
+function moves(list){
+ let current=-1,str='';
+ for(let e of list){
+  if(e.stage!==current){current=e.stage;str+='<div class="round">'+streets[e.stage]+'</div>'}
+  let amount=eventSize(e);
+  str+='<div class="event"><strong class="'+(me(e.i)?'mint':'')+'">'+nameOf(e.i)+'</strong><span>'+eventLabel(e)+'</span><b>'+(amount?(e.key==='raise'?'до ':'')+num(amount):'')+'</b></div>'
+ }
+ return str
+}
+function feed(){
+ document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===tab));
+ let box=$('feed');
+ if(tab==='bots'){
+  let old=box.scrollTop;box.innerHTML=all().map(i=>'<div class="prof" data-person="'+i+'">'+face(i)+'<div><strong>'+nameOf(i)+'</strong><span>'+(me(i)?'Ваше место':profile(i).type+' · Ур. '+T.cfg.seats[i].level)+'</span></div><div class="sp"></div><small>'+pos(i)+'</small></div>').join('');box.scrollTop=old
+ }else{
+  box.innerHTML=moves(T.h.events);box.scrollTop=box.scrollHeight
+ }
+}
+function stats(){
+ $('num').textContent='Раздач — '+T.stats[0].hands;
+ $('stats').innerHTML=table(['Участник','Стиль','Уровень','VPIP','PFR','Ставки','Рейзы','Коллы','Фолды','Победы','Результат'],T.stats.map((s,i)=>[
+  '<button data-person="'+i+'"><strong>'+nameOf(i)+' ↗</strong></button>',me(i)?'—':profile(i).type,me(i)?'—':T.cfg.seats[i].level,s.hands?pct(s.vpip/s.hands):'—',s.hands?pct(s.pfr/s.hands):'—',s.bet,s.raise,s.call,s.fold,s.win,'<span class="'+(s.profit>0?'mint':s.profit<0?'bad':'')+'">'+plus(s.profit)+'</span>']))
+}
+function dock(){
+ const h=T.h,b=$('dock');
+ if(h.done){
+  let q=h.pots[0],text=q.ids.map(nameOf).join(' и ')+' · '+num(q.amount)+' фишек';
+  b.innerHTML='<div class="row"><div><div class="smallcaps gold">'+(h.pots.length>1?'Основной банк':q.ids.length>1?'Делёжка банка':'Банк выигран')+'</div><h2 class="mt" style="margin-top:5px">'+text+'</h2><div class="potHand">'+combination(q.score,true)+'</div></div><div class="sp"></div><button id="review">Разобрать</button><button class="primary" id="next">Следующая раздача →</button></div><div class="row mt"><small>'+nameOf(0)+' · '+plus(h.paid[0]-h.players[0].total)+' фишек</small><div class="sp"></div><label class="note"><input id="auto" type="checkbox" '+(autoNext?'checked':'')+'> Автораздача</label></div>';
+  $('next').onclick=next;$('review').onclick=()=>review(T.archive.at(-1));$('auto').onchange=e=>{autoNext=e.target.checked;schedule()};return
+ }
+ let i=h.actor,l=legal(h);
+ if(!me(i)){
+  b.innerHTML='<div class="row"><div class="actionInfo">'+(paused?'Пауза · ':'Ходит ')+nameOf(i)+'</div><span class="pill">'+profile(i).type+' · Ур. '+T.cfg.seats[i].level+'</span><div class="sp"></div><button id="skip">'+(T.cfg.watch?'До конца раздачи':'Ускорить до моего хода')+'</button></div><div class="row mt"><span class="note">'+(paused?'Нажмите «Шаг» или «Продолжить».':profile(i).desc)+'</span><div class="sp"></div>'+(T.cfg.watch?'<button id="series" class="quiet">Сыграть 20 раздач →</button>':'')+'</div>';
+  $('skip').onclick=skip;if($('series'))$('series').onclick=batch;return
+ }
+ let presets=l.price===BB&&!h.stage?[2.5,3,4]:[.5,.75,1];
+ let heading='Ваш ход'+(l.due?' · доплатить '+num(l.call):' · можно сделать чек');
+ b.innerHTML='<div class="row"><div class="actionInfo">'+heading+'</div><div class="sp"></div>'+(l.canRaise?'<div class="group">'+presets.map((x,j)=>'<button data-quick="'+j+'">'+(x>1?String(x).replace('.',',')+' ББ':x===1?'Банк':x===.5?'½ банка':'¾ банка')+'</button>').join('')+'<button data-quick="3">Олл-ин</button></div>':'')+'</div><div class="act betline">'+
+ (l.due?'<button id="fold" class="fold">Фолд</button>':'')+'<button id="call" class="call">'+(l.call?(l.call===h.players[i].chips?'Олл-ин ':'Колл ')+num(l.call):'Чек')+'</button>'+
+ (l.canRaise?'<input id="slider" aria-label="Сумма за улицу" class="slider" type="range" min="'+l.min+'" max="'+l.cap+'" value="'+l.min+'"><input id="raiseValue" aria-label="Ставка до" type="number" step="1" min="'+l.min+'" max="'+l.cap+'" value="'+l.min+'"><button id="raise" class="primary"></button>':'<small>Повышение недоступно</small>')+'</div>';
+ if($('fold'))$('fold').onclick=()=>human({type:'fold'});
+ $('call').onclick=()=>human({type:'call'});
+ if(!l.canRaise)return;
+ function amount(x,fromInput=false){
+  let n=clamp(Math.round(Number(x)||0),l.min,l.cap);$('slider').value=n;if(!fromInput)$('raiseValue').value=n;
+  $('raise').textContent=(n===l.cap?'Олл-ин до ':l.price?'Рейз до ':'Ставка ')+num(n);
+  $('raise').disabled=fromInput&&Number(x)!==n
+ }
+ $('slider').oninput=e=>amount(e.target.value);$('raiseValue').oninput=e=>amount(e.target.value,true);
+ $('raiseValue').onchange=e=>amount(e.target.value);
+ document.querySelectorAll('[data-quick]').forEach(btn=>btn.onclick=()=>{let x=presets[+btn.dataset.quick];amount(x===undefined?l.cap:x>1?BB*x:l.price+(l.pot+l.call)*x)});
+ $('raise').onclick=()=>human({type:'raise',to:+$('slider').value});amount(l.min)
+}
+function render(){
+ $('modeBtn').textContent=T.cfg.watch?'Играть самому':'6 ботов';
+ $('mode').textContent=T.cfg.watch?'Наблюдение':'Вы и 5 ботов';
+ $('pause').textContent=paused?'▶ Продолжить':'Ⅱ Пауза';
+ $('step').disabled=me(T.h.actor);
+ felt();analyze();dock();feed();stats()
+}
+function schedule(){
+ clearTimeout(timer);
+ if(paused||busy||document.querySelector('dialog[open]'))return;
+ if(T.h.done){if(autoNext)timer=setTimeout(next,Math.max(1450,Number($('speed').value)*2));return}
+ if(!me(T.h.actor))timer=setTimeout(botTick,Number($('speed').value))
+}
+function runMove(){
+ let view=botView(T);apply(T,decide(view))
+}
+function botTick(){
+ if(!T.h.done&&!me(T.h.actor)){runMove();render()}schedule()
+}
+function human(m){
+ if(!me(T.h.actor)||busy)return;
+ apply(T,m);render();schedule()
+}
+function start(config){
+ clearTimeout(timer);T=tableState(config);paused=false;autoNext=config.watch;see=false;cache.clear();tab='moves';
+ deal(T);render();schedule()
+}
+function next(){if(!T.h.done)return;deal(T);render();schedule()}
+function skip(){
+ clearTimeout(timer);
+ while(!T.h.done&&!me(T.h.actor))runMove();
+ render();schedule()
+}
+async function batch(){
+ if(busy||!T.cfg.watch)return;
+ clearTimeout(timer);paused=true;busy=true;
+ const target=T.stats[0].hands+20;
+ $('series').disabled=true;
+ document.body.inert=true;
+ try{
+  while(T.stats[0].hands<target){
+   if(T.h.done)deal(T);
+   while(!T.h.done)runMove();
+   $('series').textContent='Осталось '+(target-T.stats[0].hands);await new Promise(r=>setTimeout(r,5))
+  }
+ }finally{document.body.inert=false;busy=false;render()}
+}
+function modal(title,content){
+ clearTimeout(timer);
+ $('modalTitle').textContent=title;$('content').innerHTML=content;
+ if(!$('details').open)$('details').showModal()
+}
+function help(){
+ modal('Как играть','<p>За столом шесть мест. Ваши карты внизу, ход подсвечен зелёным. Блайнды — 5 и 10 фишек. После каждой руки жетон D переходит к следующему игроку.</p><h3>Ход</h3><p>«Колл» показывает доплату. «Рейз до» задаёт общую сумму за улицу. Выберите значение ползунком, введите число или нажмите один из шаблонов. «Олл-ин» выставляет максимум, действие подтверждает зелёная кнопка. Если повышать нельзя, доступны только допустимые действия.</p><h3>Тренировка</h3><p>Кнопка «6 ботов» открывает настройку наблюдения. Можно открыть карты всех участников, сравнить их эквити, пройти раздачу по шагам и сравнить статистику после 20 игр. «Пауза» останавливает автоматические ходы. Боты видят только свои карты, общую доску, публичные ставки и статистику.</p><h3>Эквити</h3><p>Средняя доля банка на вскрытии против случайных допустимых рук с учётом делёжки. Для одного соперника с флопа перебираются все исходы, в остальных случаях используются 40 000 симуляций. Фолды, возможные будущие ставки и размер побочных банков в оценку не входят.</p><h3>Сессия</h3><p>Вылетевшим игрокам перед следующей раздачей автоматически выдаётся новый стартовый стек. Пополнение не добавляется к результату. В истории доступны последние 500 раздач. Скачать их можно вместе со статистикой за всю сессию. Обновление страницы начинает новую игру.</p>')
+}
+function person(i){
+ const p=profile(i),s=T.stats[i],lev=T.cfg.seats[i].level;
+ modal(nameOf(i)+' · '+pos(i),'<div class="row mt">'+face(i)+'<h3>'+(me(i)?'Ваше место':p.type+' · '+levels[lev-1]+' ('+lev+'/6)')+'</h3></div><p>'+(me(i)?'Вы принимаете решения самостоятельно.':p.desc)+'</p><div class="scroll">'+table(['Раздач','Вскрытий','Побед','Фолд на ставку','Итог'],[[s.hands,s.show,s.win,s.faced?pct(s.vsFold/s.faced):'—',plus(s.profit)]])+'</div><p>Фолд на ставку учитывает решения, где требовалась доплата после ставки или рейза. Обязательные блайнды в показатель не входят.</p>')
+}
+function historyView(){
+ let items=T.archive.slice().reverse();
+ modal('История раздач',items.length?'<div class="scroll mt">'+table(['№','Доска','Банк','Победители',''],items.map(h=>[h.id,suits(h.board)||'Префлоп',num(sum(h.paid)),all().filter(i=>h.paid[i]).map(nameOf).join(', '),'<button class="quiet mint" data-hand="'+h.id+'">Разбор →</button>']))+'</div>':'<p>История появится после завершения первой раздачи.</p>')
+}
+function review(h){
+ const shown=h.shown.map((cs,i)=>cs?[nameOf(i),suits(cs),cs&&h.board.length===5?combination(best7(cs.concat(h.board)),true):'—',plus(h.ending[i]-h.starting[i])]:null).filter(Boolean);
+ let left=6,fold=false,rows=[];
+ if(h.shown[0])for(let s=0;s<4;s++){
+  let b=h.board.slice(0,[0,3,4,5][s]);if(fold||left<2||b.length!==[0,3,4,5][s])break;
+  let eq=equityEngine([...h.shown[0],...b],left-1);
+  rows.push([streets[s],suits(b)||'—',left-1,pct(eq.eq)]);
+  for(let e of h.events.filter(e=>e.stage===s&&e.key==='fold')){left--;if(!e.i)fold=true}
+ }
+ modal('Раздача № '+h.id,'<p>Банк '+num(sum(h.paid))+' · '+all().filter(i=>h.paid[i]).map(i=>nameOf(i)+' +'+num(h.paid[i])+' · '+combination(h.pots.find(q=>q.ids.includes(i)).score)).join(', ')+'</p>'+
+ (shown.length?'<div class="scroll">'+table(['Место','Карты','Комбинация','Итог'],shown)+'</div>':'')+
+ (rows.length?'<h3 class="mt">Эквити при выходе на улицу · '+nameOf(0)+'</h3><div class="scroll">'+table(['Улица','Доска','Соперников','Эквити'],rows)+'</div>':'')+
+ '<h3 class="mt">Действия</h3>'+moves(h.events)+'<button class="mt" id="backList">← Все раздачи</button>');
+ $('backList').onclick=historyView
+}
+function roster(){
+ const c=configDraft;
+ $('roster').innerHTML=c.seats.map((s,i)=>{
+  let human=!i&&!c.watch;
+  return '<div class="slot">'+avatarSet[human?0:i+1]+'<div><strong>'+(human?'Вы':personalities[i].name)+'</strong><small>Место '+(i+1)+'</small></div>'+(human?'<small>Ручное управление</small>':'<select aria-label="Характер '+(i+1)+'" data-style="'+i+'">'+personalities.map((p,j)=>'<option value="'+j+'" '+(j===s.style?'selected':'')+'>'+p.type+'</option>').join('')+'</select><select aria-label="Уровень '+(i+1)+'" data-level="'+i+'">'+levels.map((x,j)=>'<option value="'+(j+1)+'" '+(j+1===s.level?'selected':'')+'>'+(j+1)+' · '+x+'</option>').join('')+'</select>')+'</div>'
+ }).join('')
+}
+function configure(switchMode=false){
+ clearTimeout(timer);configDraft=structuredClone(T.cfg);if(switchMode)configDraft.watch=!T.cfg.watch;
+ $('control').value=configDraft.watch?'ai':'me';$('buy').value=configDraft.buy;
+ $('preset').value=Object.keys(presetLevels).find(k=>presetLevels[k].join()===configDraft.seats.map(s=>s.level).join())||'custom';
+ roster();$('settings').showModal()
+}
+$('control').onchange=()=>{configDraft.watch=$('control').value==='ai';roster()};
+$('preset').onchange=()=>{let arr=presetLevels[$('preset').value];if(arr){configDraft.seats.forEach((s,i)=>s.level=arr[i]);roster()}};
+$('roster').onchange=e=>{
+ let d=e.target.dataset;
+ if(d.style!==undefined)configDraft.seats[+d.style].style=+e.target.value;
+ if(d.level!==undefined){configDraft.seats[+d.level].level=+e.target.value;$('preset').value='custom'}
+};
+$('setup').onsubmit=e=>{e.preventDefault();configDraft.buy=+$('buy').value;$('settings').close();start(configDraft)};
+$('configure').onclick=()=>configure();$('modeBtn').onclick=()=>configure(true);
+$('help').onclick=$('info').onclick=help;
+$('openHands').onclick=historyView;
+$('pause').onclick=()=>{paused=!paused;render();schedule()};
+$('step').onclick=()=>{paused=true;clearTimeout(timer);if(T.h.done)next();else botTick()};
+$('speed').onchange=schedule;
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',schedule));
+document.addEventListener('click',e=>{
+ let target=e.target.closest('[data-close],[data-person],[data-hand],[data-tab],#reveal');if(!target)return;
+ let d=target.dataset;
+ if(d.close!==undefined)target.closest('dialog').close();
+ if(d.person!==undefined)person(+d.person);
+ if(d.hand!==undefined)review(T.archive.find(h=>h.id===+d.hand));
+ if(d.tab){tab=d.tab;$('feed').scrollTop=0;feed()}
+ if(target.id==='reveal'){see=!see;felt();analyze();schedule()}
+});
+$('export').onclick=()=>{
+ let a=document.createElement('a');a.download='river-six.json';
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({units:'chips',smallBlind:SB,bigBlind:BB,profiles:all().map(i=>({seat:i,name:nameOf(i),style:me(i)?null:profile(i).type,level:me(i)?null:T.cfg.seats[i].level})),statistics:T.stats,hands:T.archive},null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+start(def);
+</script></body></html>
