@@ -335,3 +335,84 @@ for (const n of seatChoices) {
   sitAt(n, start);
 }
 console.log('32 physical chair choices / fixed button / eliminations OK');
+
+// Changing the dealer tempo must not move chips faster or restart a card in flight.
+assert.equal(defaultDealSpeed, 2);
+for (const n of seatChoices) {
+  const h = nextDeal(fixture(n), ordered);
+  for (const speed of dealSpeeds) {
+    const dealPlan = planHand(h, { deal: true, boardLen: 0 }, 1, 1 / speed);
+    assert(Math.abs(wallDuration(dealPlan) - dealPlan.end / speed) < 1e-6);
+    if (n === 6 && speed === 2) assert.equal(wallDuration(dealPlan), 2762.5);
+    const bet = planHand(h, { add: 50, boardLen: 0 }, 1, 1 / speed);
+    assert.equal(wallDuration(bet), 890);
+  }
+}
+{
+  const t = fixture(2, { bomb: 3 });
+  const h = nextDeal(t, ordered);
+  apply(t, { type: 'raise', to: legal(h).cap });
+  apply(t, { type: 'call' });
+  assert(h.done);
+  const p = planHand(h, { boardLen: 3, collect: true, add: true }, 0.5, 1);
+  p.start = 100;
+  for (const [i, position] of [300, p.burns[1].delay, p.board[4].flip, p.settleAt + 50].entries()) {
+    const now = p.start + wallDuration(p, position);
+    retimeDeal(p, 1 / [2, 4, 1.5, 3][i], now);
+    assert(Math.abs(motionPosition(p, now) - position) < 1e-6);
+    assert.equal(wallDuration(p, p.cardStart), 650);
+    assert(Math.abs(wallDuration(p) - wallDuration(p, p.settleAt) - 465) < 1e-6);
+    assert(Math.abs(motionPosition(p, p.start + wallDuration(p)) - p.end) < 1e-6);
+  }
+}
+console.log('Dealer speeds / chip timing / live speed changes OK');
+
+// Physical cards keep the same scale, including the two new board streets.
+assert.equal(boardSlots.length, 5);
+for (const [j, x] of boardSlots.entries()) {
+  assert.equal(x + boardSlots[4 - j], 0);
+  if (j) assert(x - boardSlots[j - 1] > cardWidth + 0.055);
+}
+assert.equal(chipColumns(0, 100).length, 0);
+assert.deepEqual(chipColumns(1, 100), [1]);
+assert(sum(chipColumns(10000, 100)) > sum(chipColumns(500, 100)));
+const front = { x: 0, z: 1.38, ry: Math.PI };
+for (const open of [false, true]) {
+  const [left, right] = [0, 1].map((j) => pocketAt(front, 0, j, open));
+  assert(left.point[0] < right.point[0] && Math.abs(left.angle) < 0.15);
+}
+for (const n of seatChoices) {
+  const t = fixture(n);
+  t.button = n === 2 ? 0 : n - 3;
+  const h = nextDeal(t, ordered);
+  const folds = [];
+  while (!h.done) {
+    const actor = h.actor;
+    folds.push(actor);
+    apply(t, { type: 'fold' });
+    const p = planHand(h, { actor, boardLen: 0, collect: h.done }, 1, 0.5);
+    assert.equal(p.foldSeat, actor);
+    assert.deepEqual(muckOrder(h), folds);
+    assert.deepEqual(p.holes, {});
+    assert.equal(wallDuration(p, p.settleAt), foldDuration / 2);
+    assert.equal(wallDuration(p), foldDuration / 2 + (h.done ? 930 : 0));
+    if (h.done) assert(p.cues.find((c) => c.text === 'Выплата банка').at >= foldDuration);
+    assert.equal(planHand(h, { actor, boardLen: 0, fast: true }, 1).foldSeat, null);
+    assert(discardAt(folds.length - 1, 0).y < discardAt(folds.length - 1, 1).y);
+  }
+  assert.equal(folds[0], 0);
+  assert.equal(folds.length, n - 1);
+  // A single dice roll sets the same ante for everyone.
+  for (const [roll, ante] of [
+    [0.49, 3],
+    [0.5, 4],
+  ]) {
+    const game = fixture(n, { bomb: 'mix' });
+    const hand = nextDeal(game, () => roll);
+    assert.equal(hand.bomb, ante);
+    assert.equal(hand.board.length, 3);
+    assert(hand.events.every((e) => e.key === 'bomb' && e.add === ante * hand.bb));
+    assert.equal(pot(hand), ante * hand.bb * n);
+  }
+}
+console.log('Fixed board / chip stacks / fold order and timing / randomized shared ante OK');

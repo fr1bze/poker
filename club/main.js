@@ -8,6 +8,7 @@ let G = null,
   freq = 'circle',
   skill = 3,
   speed = 3000,
+  dealSpeed = defaultDealSpeed,
   paused = false,
   animating = false,
   auto = true;
@@ -17,6 +18,11 @@ let botTimer,
   noticeTimer,
   ending = null;
 let memories = {};
+const dealSpeedKey = 'river.dealSpeed';
+try {
+  const saved = Number(localStorage.getItem(dealSpeedKey));
+  if (dealSpeeds.includes(saved)) dealSpeed = saved;
+} catch {}
 try {
   memories = JSON.parse(localStorage.getItem('river.memory.2')) || {};
 } catch {}
@@ -99,7 +105,7 @@ const freqText = {
   random: 'Случайно · 40%',
   always: 'Каждую раздачу',
 };
-const modeName = () => (bomb ? bomb + ' ББ · ' + freqText[freq] : 'Выкл.');
+const modeName = () => (bomb ? (bomb === 'mix' ? '3–4' : bomb) + ' ББ · ' + freqText[freq] : 'Выкл.');
 function toast(s) {
   $('toast').innerHTML = s;
   $('toast').className = 'up';
@@ -304,7 +310,14 @@ function choose(title, items, val, key, explain = '') {
 function settings() {
   popup(
     'Настройки',
-    '<h4>Время на ход бота</h4>' +
+    '<h4>Скорость раздачи</h4>' +
+      seg(
+        dealSpeeds.map((x) => [x, money(x) + '×']),
+        dealSpeed,
+        'dealSpeed',
+      ) +
+      (reduced ? '<p>В системе включено уменьшение движения. Анимации сокращены.</p>' : '') +
+      '<h4>Время на ход бота</h4>' +
       seg(
         [
           [5000, '5 с'],
@@ -340,24 +353,32 @@ function settings() {
         +auto,
         'auto',
       ) +
-      '<p>Зажмите кнопку мыши или проведите пальцем для обзора. Двойной щелчок или пробел возвращает взгляд к столу. Стрелки ← → поворачивают голову.</p><p>Учебная игра на виртуальные фишки. Открытое меню ставит игру и турнирные часы на паузу.</p>' +
+      '<p>Осмотритесь мышью, пальцем или стрелками ← →. Двойной щелчок или пробел вернёт вид к столу.</p><p>Игра на виртуальные фишки. В меню ходы ботов и турнирные часы приостановлены.</p>' +
       btn('wipe', 'Стереть память ботов', 'subtle') +
       btn('close', 'Готово', 'primary block'),
   );
+  $('dialog').classList.add('settings');
+  for (const button of $('dialog').querySelectorAll('.seg button')) {
+    button.setAttribute('aria-pressed', button.classList.contains('on'));
+  }
 }
 function bombMenu() {
   popup(
     'Бомб-пот',
-    '<p>Все участники вносят одинаковую обязательную ставку. Если фишек меньше, игрок ставит оставшийся стек. Обычных блайндов и торгов на префлопе нет, сразу открывается флоп.</p><h4>Взнос с игрока</h4>' +
+    '<p>В начале бомб-пота взрывается бомба, а сукно до конца раздачи становится коричневым. Все участники вносят одинаковую обязательную ставку. Если фишек меньше, игрок ставит оставшийся стек. Обычных блайндов и торгов на префлопе нет, сразу открывается флоп.</p><h4>Взнос с игрока</h4>' +
       seg(
         [
           [0, 'Выкл.'],
           [3, '3 ББ'],
           [4, '4 ББ'],
+          ['mix', '3–4 ББ'],
         ],
         bomb,
         'force',
       ) +
+      (bomb === 'mix'
+        ? '<p>Перед каждым бомб-потом игра случайно выбирает 3 или 4 ББ. Взнос одинаковый для всех.</p>'
+        : '') +
       (bomb
         ? '<h4>Когда разыгрывать</h4><div class="choices">' +
           Object.entries(freqText)
@@ -463,8 +484,13 @@ function depart() {
 let motionPlan = null,
   eqMemo = new Map();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-function motionRate() {
-  return motionPlan?.rate ?? (reduced ? 0.015 : Math.min(1, speed / 1500));
+function cardRate() {
+  return reduced ? 0.015 : 1 / dealSpeed;
+}
+function scheduleMotionEnd(timeline) {
+  clearTimeout(animTimer);
+  const remaining = timeline.start + wallDuration(timeline) - performance.now();
+  animTimer = setTimeout(finishMotion, Math.max(0, remaining));
 }
 function nextHand() {
   resetTimers();
@@ -525,7 +551,8 @@ function showHand(plan) {
     ending = result(G);
     G.archive.at(-1).explain = G.logs.slice();
   }
-  const timeline = (motionPlan = planHand(h, plan, motionRate()));
+  const chipRate = reduced ? 0.015 : Math.min(1, speed / 1500);
+  const timeline = (motionPlan = planHand(h, plan, chipRate, cardRate()));
   animating = true;
   if (webgl) drawPieces(h, timeline);
   timeline.start = performance.now();
@@ -539,19 +566,26 @@ function showHand(plan) {
   if (!webgl) {
     const tick = () => {
       if (motionPlan !== timeline) return;
-      updateCue((performance.now() - timeline.start) / timeline.rate);
+      updateCue(motionPosition(timeline, performance.now()));
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   }
-  animTimer = setTimeout(finishMotion, timeline.end * timeline.rate);
+  scheduleMotionEnd(timeline);
 }
 function finishMotion() {
   if (!playing || !animating) return;
   clearTimeout(animTimer);
   if (webgl) {
     updateFlight(motionPlan.end + 10);
+    updateBomb(motionPlan.end + 10);
     updateChips(motionPlan.end + 10);
+    if (G.h.done) {
+      discard(chipLayer);
+      chipLayer = null;
+      chipMoves = [];
+      drawStacks(G.h, true);
+    }
     packets = [];
     gesture = null;
     if (glove) glove.visible = false;
@@ -580,40 +614,55 @@ function accelerate() {
 }
 function updateCue(ms) {
   const plan = motionPlan;
-  if (plan.pickups) for (const a of plan.pickups) a.currentTime = ms * plan.rate;
+  if (plan.pickups) for (const a of plan.pickups) a.currentTime = ms;
   let cue;
   for (const entry of plan.cues) if (entry.at <= ms) cue = entry;
   if (!cue || cue === plan.lastCue) return;
   plan.lastCue = cue;
   $('street').textContent = cue.text;
 }
-function cardUI(c, index, cls = '') {
-  const slot =
-    cls === 'dealing'
-      ? motionPlan.holes[0][index]
-      : cls === 'dealing boardReveal'
-        ? motionPlan.board[index]
-        : null;
-  const anim = slot
-    ? ';--pickup:' +
-      (slot.target === 'board' ? slot.flip : slot.delay + slot.duration - 60) * motionRate() +
-      'ms;--flip:' +
-      510 * motionRate() +
-      'ms'
-    : '';
+function cardUI(c, slot) {
+  const board = slot?.target === 'board';
+  const delay = slot ? (board ? slot.flip : slot.delay + slot.duration - 60) : 0;
   const red = 'hd'.includes(c[1]);
   return (
-    '<div class="ownCard ' +
-    cls +
+    '<div class="ownCard' +
+    (slot ? ' dealing' : '') +
     (red ? ' red' : '') +
-    '" style="--j:' +
-    index +
-    anim +
-    '"><div class="paperBack">♠</div><div class="paperFront"><b>' +
+    '" style="--pickup:' +
+    delay +
+    'ms">' +
+    '<div class="paperBack" aria-hidden="true">♠</div><div class="paperFront"><b>' +
     (c[0] === 'T' ? '10' : c[0]) +
     '</b><span>' +
     { s: '♠', h: '♥', d: '♦', c: '♣' }[c[1]] +
     '</span></div></div>'
+  );
+}
+function cardPanel(h) {
+  const hero = h.players[0];
+  const hand = hero.cards.map((c, i) => cardUI(c, motionPlan?.deal ? motionPlan.holes[0][i] : null)).join('');
+  const board = boardSlots
+    .map(
+      (_, i) =>
+        '<div class="cardSpace">' + (h.board[i] ? cardUI(h.board[i], motionPlan?.board[i]) : '') + '</div>',
+    )
+    .join('');
+  return (
+    '<section id="cardPanel" aria-label="Карты раздачи">' +
+    '<div class="mine"><div class="cardCaption">' +
+    (hero.fold ? 'Вы · Пас' : 'Ваши карты') +
+    '</div>' +
+    '<div id="hand" class="' +
+    (hero.fold ? 'muck' : '') +
+    '">' +
+    hand +
+    '</div></div>' +
+    '<div class="shared"><div class="cardCaption"><span>Флоп</span><span>Тёрн</span><span>Ривер</span></div>' +
+    '<div id="community">' +
+    board +
+    '</div></div></section>' +
+    (webgl ? '' : '<div class="flatBoard">' + board + '</div>')
   );
 }
 function eventName(e) {
@@ -689,16 +738,7 @@ function gameHUD() {
     (h.bomb ? 'Бомб-пот ' + h.bomb + ' ББ · ' : '') +
     (win ? 'Итог' : h.done ? 'Вскрытие' : streets[h.stage]) +
     '</div>' +
-    '<div id="hand" class="' +
-    (h.players[0].fold ? 'muck' : '') +
-    '">' +
-    h.players[0].cards.map((c, i) => cardUI(c, i, animating && motionPlan.deal ? 'dealing' : '')).join('') +
-    '</div>' +
-    (!webgl
-      ? '<div class="flatBoard">' +
-        h.board.map((c, i) => cardUI(c, i, motionPlan?.board[i] ? 'dealing boardReveal' : '')).join('') +
-        '</div>'
-      : '');
+    cardPanel(h);
   if (!webgl) {
     h.players.slice(1).forEach((p, k) => {
       let o = $('seat' + p.i);
@@ -755,10 +795,12 @@ function projectLabels() {
     occupied.push({ ...v, w, h });
     place(el, v);
   }
-  place($('street'), viewProject(0, 0.02, 0.72));
+  place($('street'), viewProject(0, 0.02, 0.535));
   if ($('winner')) {
-    const w = viewProject(0, 0.02, 0.89);
-    w.y = Math.min(w.y, worldH - $('hand').offsetHeight - 29);
+    const w = viewProject(0, 0.02, 0.68);
+    const maxY = worldH - $('cardPanel').offsetHeight - $('winner').offsetHeight / 2 - 18;
+    w.y = Math.min(w.y, maxY);
+    if (w.y - $('winner').offsetHeight / 2 < viewProject(0, 0, 0.33).y) w.y = viewProject(0, 0.1, -0.72).y;
     place($('winner'), w, Math.min(155, worldW / 2));
   }
 }
@@ -883,7 +925,7 @@ function dock() {
         : (G.cfg.tour ? N + ' из ' + G.field + ' игроков' : N + (N === 2 ? ' игрока' : ' игроков')) +
           ' · ' +
           levels[G.cfg.skill - 1] +
-          (G.cfg.bomb ? ' · Бомб-пот ' + G.cfg.bomb + ' ББ' : '')) +
+          (h.bomb ? ' · Бомб-пот ' + h.bomb + ' ББ' : '')) +
       '</small></div>';
   }
   $('content').innerHTML =
@@ -952,40 +994,74 @@ function stats() {
           ),
         )
         .join('') +
-      '<p>Боты используют локальную статистику с постепенным снижением веса старых рук. Память разделена по соперникам, режиму и размеру начального состава. Для оценки ставок на ривере важны только открытые на вскрытии руки.</p>' +
+      '<p>Нажмите на имя бота, чтобы увидеть его наблюдения за каждым участником стола. Боты запоминают публичные действия и показанные на вскрытии руки. Старые наблюдения постепенно теряют вес.</p>' +
       btn('samples', icon('download') + 'Решения для обучения · ' + G.samples.length, 'quiet') +
       '<p>JSONL · до 5 000 ваших решений текущей сессии из завершённых раздач. Суммы в ББ. Без имён и карманных карт. Улица 0–3. Каждая строка содержит ситуацию до хода, действие и итог руки.</p>',
     true,
   );
 }
-function profile(i) {
+function profile(i, target = 0) {
   const p = G.cfg.seats[i],
     who = personalities[p.style],
-    a = assessment(G, memories, i);
+    a = assessment(G, memories, i, target);
+  const rows = G.cfg.seats
+    .map((seat, j) => {
+      if (i === j) return '';
+      const info = assessment(G, memories, i, j);
+      const name = j ? seat.name : 'Вы';
+      return (
+        (j === target ? '<tr class="selectedRead">' : '<tr>') +
+        '<td>' +
+        (j === target ? '<b>' + name + '</b>' : btn('read:' + i + '-' + j, name + ' ↗', 'text')) +
+        '</td><td>' +
+        info.seen +
+        '</td><td>' +
+        info.style +
+        '</td><td>' +
+        info.shown +
+        '</td></tr>'
+      );
+    })
+    .join('');
+  const metrics = a.m
+    ? [
+        ['VPIP', a.v, a.m.h],
+        ['PFR', a.r, a.m.h],
+        ['3-бет', a.three, a.m.threeN],
+        ['Фолд при попытке забрать блайнды', a.steal, a.m.stealN],
+        ['Фолд на ставку после флопа', a.fold, a.m.pn],
+        ['Агрессивные действия после флопа', a.attack, a.m.post],
+        ['Слабая ставка на ривере при вскрытии', a.weak, a.m.sd],
+      ]
+        .map(
+          ([label, v, n]) =>
+            '<div class="entry">' + label + sp + '<b>' + (n > 0 ? percent(v) : '—') + '</b></div>',
+        )
+        .join('')
+    : '';
   popup(
     p.name + ' · ' + who.type,
     '<p>' +
       who.desc +
-      '</p><h4>Наблюдения за вами · ' +
+      '</p><h4>Память бота</h4>' +
+      '<div class="scroll"><table class="reads"><thead><tr><th>Игрок</th><th>Рук</th><th>Стиль</th><th>Вскрытий</th></tr></thead><tbody>' +
+      rows +
+      '</tbody></table></div>' +
+      '<h4>' +
+      (target ? 'Соперник · ' + pname(target) : 'Наблюдения за вами') +
+      ' · ' +
       a.seen +
       '</h4><h3>' +
       a.style +
       '</h3><p>' +
       a.text +
       '</p>' +
-      (a.m
-        ? [
-            ['VPIP', a.v],
-            ['PFR', a.r],
-            ['Фолд на ставку после флопа', a.fold],
-            ['Агрессивные действия после флопа', a.attack],
-            ['Ставки со слабой рукой на вскрытом ривере', a.weak],
-          ]
-            .map(([k, v]) => '<div class="entry">' + k + sp + percent(v) + '</div>')
-            .join('') + '<p>Оценки сглажены с учётом размера выборки. Новые наблюдения важнее старых.</p>'
-        : '') +
+      metrics +
+      '<p>Бот начинает учитывать стиль после пяти общих раздач. Частоты сглажены, свежие наблюдения весят больше. Прочерк означает, что подходящих ситуаций ещё не было.</p>' +
       btn('stats', 'Все игроки', 'quiet'),
+    true,
   );
+  $('dialog').scrollTop = 0;
 }
 function review(index = G.archive.length - 1) {
   const h = G.archive[index];
@@ -1120,6 +1196,17 @@ document.addEventListener('click', (e) => {
     }
     return settings();
   }
+  if (a === 'dealSpeed' && dealSpeeds.includes(k)) {
+    dealSpeed = k;
+    try {
+      localStorage.setItem(dealSpeedKey, String(k));
+    } catch {}
+    if (motionPlan) {
+      retimeDeal(motionPlan, cardRate(), performance.now());
+      scheduleMotionEnd(motionPlan);
+    }
+    return settings();
+  }
   if (a === 'speed') {
     speed = k;
     return settings();
@@ -1131,7 +1218,7 @@ document.addEventListener('click', (e) => {
   if (a === 'wipe')
     return popup(
       'Стереть память ботов?',
-      '<p>Боты забудут вашу игру во всех режимах. Счёт текущего стола сохранится.</p>' +
+      '<p>Боты забудут наблюдения за вами и друг за другом во всех режимах. Счёт текущего стола сохранится.</p>' +
         btn('confirm', 'Стереть', 'quiet') +
         btn('close', 'Отмена', 'primary'),
     );
@@ -1171,7 +1258,7 @@ document.addEventListener('click', (e) => {
       );
     if (a === 'bomb') return bombMenu();
     if (a === 'force' || a === 'freq') {
-      if (a === 'force') bomb = k;
+      if (a === 'force') bomb = v === 'mix' ? 'mix' : k;
       else freq = v;
       lobby();
       return bombMenu();
@@ -1207,6 +1294,7 @@ document.addEventListener('click', (e) => {
   if (a === 'stats') return stats();
   if (a === 'samples') return saveExamples();
   if (a === 'profile') return profile(k);
+  if (a === 'read') return profile(...v.split('-').map(Number));
   if (a === 'history') return review(v === undefined ? undefined : k);
   if (a === 'fast') return accelerate();
   if (a === 'pause') {

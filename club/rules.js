@@ -86,7 +86,9 @@ function nextDeal(t, rng = Math.random) {
   t.round++;
   t.handSamples = [];
   t.logs = [];
-  return deal(t, rng, bomb ? t.cfg.bomb : 0);
+  // One draw for the whole table, only when this hand is a bomb pot.
+  const ante = !bomb ? 0 : t.cfg.bomb === 'mix' ? (rng() < 0.5 ? 3 : 4) : t.cfg.bomb;
+  return deal(t, rng, ante);
 }
 function result(t) {
   if (!t.cfg.tour) return t.stacks[0] === 0 ? { bust: true } : null;
@@ -101,118 +103,182 @@ function result(t) {
     prize = cup[1] * t.field;
   return { place, prize: (prize * (cup[5][place - 1] || 0)) / 100 };
 }
-function memoryKey(t, p) {
-  return [p.id, t.cfg.tour ? 't' : 'c', t.field].join('/');
+// A memory belongs to one observer and one opponent. IDs survive chair
+// changes and tournament eliminations. Preserve existing hero-only entries.
+function memoryKey(t, observer, opponent = t.cfg.seats[0]) {
+  const key = [observer.id, t.cfg.tour ? 't' : 'c', t.field].join('/');
+  return opponent.id === -1 ? key : key + '/' + opponent.id;
 }
-function remember(t, store) {
-  const h = t.h,
-    hero = h.players[0],
-    choices = h.events.filter((e) => !e.i && !['bb', 'sb', 'bomb', 'back'].includes(e.key));
-  const pre = choices.filter((e) => !e.stage);
-  const faced = choices.filter((e) => e.stage && e.price > e.total - e.add);
-  const riverBet = choices.some((e) => e.stage === 3 && isRaise(e));
-  const shown = h.done && !hero.fold && live(h).length > 1;
-  const weak = shown && riverBet && best7(hero.cards.concat(h.board)) >> 20 <= 1;
-  for (const p of t.cfg.seats.slice(1)) {
-    const key = memoryKey(t, p);
-    let m = (store[key] ??= {
-      seen: 0,
-      v: 0,
-      r: 0,
-      h: 0,
-      pf: 0,
-      pn: 0,
-      sd: 0,
-      weak: 0,
-      agg: 0,
-      post: 0,
-      stealN: 0,
-      steal: 0,
-    });
-    const retention = [0.981, 0.963, 0.992, 0.95, 0.975, 0.989, 0.96, 0.985, 0.972][p.style];
-    for (let k in m) if (k !== 'seen') m[k] *= retention;
-    m.seen++;
-    if (!h.bomb) {
-      m.h++;
-      m.v += Number(pre.some((e) => e.add));
-      m.r += Number(pre.some(isRaise));
-      if (pre[0]?.price > h.bb && ['BB', 'SB'].includes(positions()[after(0, -h.btn)])) {
-        m.stealN++;
-        m.steal += Number(pre[0].key === 'fold');
+const memoryRetention = [0.981, 0.963, 0.992, 0.95, 0.975, 0.989, 0.96, 0.985, 0.972];
+
+// Extract the visible facts once. Never read a hidden hand, including the
+// local player's cards from the private history. Ignore forced contributions.
+function publicSamples(h) {
+  const showdown = h.done && live(h).length > 1;
+  const samples = h.players.map((p) => ({
+    h: Number(!h.bomb),
+    v: 0,
+    r: 0,
+    three: 0,
+    threeN: 0,
+    steal: 0,
+    stealN: 0,
+    post: 0,
+    agg: 0,
+    pn: 0,
+    pf: 0,
+    sd: 0,
+    weak: 0,
+    shown: Number(showdown && !p.fold),
+  }));
+  let raises = 0,
+    limped = false,
+    stealing = false;
+  const pos = positions();
+  for (const e of h.events) {
+    if (['bb', 'sb', 'back', 'bomb'].includes(e.key)) continue;
+    const s = samples[e.i];
+    if (!e.stage) {
+      const seat = pos[after(e.i, -h.btn)];
+      const raised = isRaise(e);
+      if (raises === 1 && e.price > e.total - e.add) {
+        if (h.starting[e.i] > e.price && !s.threeN) {
+          s.threeN = 1;
+          s.three = Number(raised);
+        }
+        if (stealing && (seat === 'SB' || seat === 'BB') && !s.stealN) {
+          s.stealN = 1;
+          s.steal = Number(e.key === 'fold');
+        }
+      }
+      if (e.add) s.v = 1;
+      if (raised) {
+        if (!raises) stealing = !limped && (isLate(seat) || seat === 'SB');
+        raises++;
+        s.r = 1;
+      } else if (!raises && e.key === 'call') limped = true;
+    } else {
+      s.post++;
+      if (e.price > e.total - e.add) {
+        s.pn++;
+        if (e.key === 'fold') s.pf++;
+      }
+      if (isRaise(e)) {
+        s.agg++;
+        if (e.stage === 3 && s.shown) s.sd = 1;
       }
     }
-    m.pf += faced.filter((e) => e.key === 'fold').length;
-    m.pn += faced.length;
-    m.post += choices.filter((e) => e.stage).length;
-    m.agg += choices.filter((e) => e.stage && isRaise(e)).length;
-    if (shown && riverBet) {
-      m.sd++;
-      m.weak += Number(weak);
-    }
   }
-  for (const s of t.handSamples) t.samples.push({ ...s, net: (h.paid[0] - hero.total) / h.bb });
-  if (t.samples.length > 5000) t.samples.splice(0, t.samples.length - 5000);
+  for (const p of h.players) {
+    const s = samples[p.i];
+    // One observation per shown river bettor. Compare with all possible
+    // hands on this board. A pair alone is not evidence of a bluff.
+    if (s.sd) s.weak = Number(equityEngine(p.cards.concat(h.board), 1).eq < 0.5);
+  }
+  return samples;
 }
-function assessment(t, store, i) {
+function remember(t, store) {
+  const h = t.h;
+  if (!h?.done || t.rememberedHand === h.id) return;
+  const samples = publicSamples(h);
+  for (const observer of t.cfg.seats.slice(1)) {
+    const retention = memoryRetention[observer.style];
+    t.cfg.seats.forEach((opponent, j) => {
+      if (observer.id === opponent.id) return;
+      const key = memoryKey(t, observer, opponent);
+      const m = (store[key] ??= {});
+      m.seen = (m.seen || 0) + 1;
+      for (const [metric, count] of Object.entries(samples[j])) {
+        // Count actual showdowns for the profile, decay the evidence used
+        // for decisions. New counters can coexist with older stored entries.
+        m[metric] = (m[metric] || 0) * (metric === 'shown' ? 1 : retention) + count;
+      }
+    });
+  }
+  for (const s of t.handSamples) t.samples.push({ ...s, net: (h.paid[0] - h.players[0].total) / h.bb });
+  if (t.samples.length > 5000) t.samples.splice(0, t.samples.length - 5000);
+  t.rememberedHand = h.id;
+}
+function assessment(t, store, i, j = 0) {
   const seat = t.cfg.seats[i],
-    m = store[memoryKey(t, seat)];
-  if (!m) return { seen: 0, style: 'Нет наблюдений', text: 'Пока использует базовую стратегию.' };
-  const v = shrink(m.v, m.h, 0.27, 10),
-    r = shrink(m.r, m.h, 0.18, 12),
-    fold = shrink(m.pf, m.pn, 0.39, 10),
-    attack = shrink(m.agg, m.post, 0.26, 16),
-    weak = shrink(m.weak, m.sd, 0.28, 9);
-  let style =
-    m.seen < 5
-      ? 'Собирает данные'
-      : (v > 0.34 ? 'Широкий диапазон' : v < 0.215 ? 'Узкий диапазон' : 'Средний диапазон') +
-        (r > 0.235 || attack > 0.37 ? ', агрессия' : r < 0.13 ? ', пассивность' : '');
-  let text =
-    m.seen < 5
-      ? 'Сглаживает оценки на малой выборке.'
-      : fold > 0.46
-        ? 'Чаще блефует в ответ на частые фолды.'
-        : fold < 0.31
-          ? 'Уменьшает долю блефов против частых коллов.'
-          : r > 0.215
-            ? 'Шире защищается против ваших рейзов.'
-            : r < 0.145
-              ? 'Считает ваши рейзы признаком более сильной руки.'
+    target = t.cfg.seats[j];
+  const m = seat && target && i !== j ? store[memoryKey(t, seat, target)] : null;
+  const prior = opponentPrior(t.field);
+  if (!m?.seen)
+    return {
+      ...prior,
+      seen: 0,
+      shown: 0,
+      confidence: 0,
+      style: 'Нет наблюдений',
+      text: 'Пока использует базовую стратегию.',
+    };
+  const v = shrink(m.v || 0, m.h || 0, prior.v, 18),
+    r = shrink(m.r || 0, m.h || 0, prior.r, 22),
+    three = shrink(m.three || 0, m.threeN || 0, prior.three, 24),
+    steal = shrink(m.steal || 0, m.stealN || 0, prior.steal, 20),
+    fold = shrink(m.pf || 0, m.pn || 0, prior.fold, 18),
+    attack = shrink(m.agg || 0, m.post || 0, prior.attack, 22),
+    weak = shrink(m.weak || 0, m.sd || 0, prior.weak, 12);
+  const confidence = clamp((m.seen - 4) / 12, 0, 1);
+  const style = !confidence
+    ? 'Собирает данные'
+    : m.h < 4
+      ? attack > 0.35
+        ? 'Агрессия после флопа'
+        : 'Мало данных до флопа'
+      : (v > prior.v + 0.07
+          ? 'Широкий диапазон'
+          : v < prior.v - 0.055
+            ? 'Узкий диапазон'
+            : 'Средний диапазон') +
+        (r > prior.r + 0.055 || attack > 0.37 ? ', агрессия' : r < prior.r - 0.05 ? ', пассивность' : '');
+  const text = !confidence
+    ? 'Сглаживает оценки на малой выборке.'
+    : fold > 0.46
+      ? 'Ожидает больше фолдов на ставку и чаще рассматривает блеф.'
+      : fold < 0.31
+        ? 'Снижает оценку вероятности фолда после флопа.'
+        : weak > 0.36
+          ? 'На вскрытии чаще видит слабые ставки на ривере.'
+          : r > prior.r + 0.035
+            ? 'Шире защищается против частых рейзов.'
+            : r < prior.r - 0.035
+              ? 'Считает редкие рейзы признаком более сильной руки.'
               : 'Существенных отклонений пока нет.';
-  return { seen: m.seen, style, text, v, r, fold, attack, weak, m };
+  return {
+    seen: m.seen,
+    shown: m.shown || 0,
+    style,
+    text,
+    v,
+    r,
+    three,
+    steal,
+    fold,
+    attack,
+    weak,
+    confidence,
+    m,
+  };
 }
 function botAction(t, store, rng = Math.random) {
-  const v = observe(t),
-    model = assessment(t, store, v.i),
-    s = v.players[0].stats,
-    op = v.players[0],
-    m = model.m;
-  if (m && !op.fold) {
-    Object.assign(s, {
-      hands: m.h,
-      pfr: m.r,
-      vpip: m.v,
-      postFace: m.pn,
-      postFold: m.pf,
-      stealN: m.stealN,
-      steal: m.steal,
-    });
-    let response = [0.55, 0.8, 1][v.profile.level - 1] * Math.min(1, m.seen / 10);
-    const tilt = clamp((model.attack - 0.26) * 0.43 + (model.weak - 0.28) * 0.65, -0.16, 0.22);
-    v.exploit = {
-      fold: clamp(model.fold - 0.39, -0.21, 0.22) * response,
-      tilt: tilt * response,
-      wide: (model.r - 0.18) * response,
-    };
+  const v = observe(t);
+  v.prior = opponentPrior(t.field);
+  for (const p of v.players) {
+    if (p.i === v.i || p.fold) continue;
+    const { m, ...estimate } = assessment(t, store, v.i, p.i);
+    p.estimate = estimate;
   }
   const move = decide(v, rng);
+  const adjustment = v.adjustment;
   t.logs.push({
     i: v.i,
     stage: t.h.stage,
     decision: move.read?.reason || '',
     key: move.type,
-    adapted: !!v.exploit && model.seen >= 5,
-    model: model.text,
+    adapted: !!adjustment,
+    model: adjustment ? t.cfg.seats[adjustment.i].name + ' · ' + adjustment.reason : '',
   });
   return move;
 }

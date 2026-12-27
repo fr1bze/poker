@@ -12,9 +12,9 @@ function createDealer(deg, n) {
   tray.position.y = 0.008;
   tray.rotation.y = -0.13;
   const stock = (house.stock = group(tray));
-  box(tray, 0xb53337, 0, 0.005, 0, 0.282, 0.01, 0.405, 0.004);
+  box(tray, 0xb53337, 0, 0.005, 0, cardWidth + 0.01, 0.01, cardHeight + 0.01, 0.004);
   for (let k = 0; k < 8; k++) {
-    box(stock, k % 2 ? 0xe9e1d6 : 0xcbbfa7, 0, 0.018 + k * 0.017, 0, 0.274, 0.017, 0.393, 0.006);
+    box(stock, k % 2 ? 0xe9e1d6 : 0xcbbfa7, 0, 0.018 + k * 0.017, 0, cardWidth, 0.017, cardHeight, 0.006);
   }
   bake(stock);
   const top = shape(
@@ -25,10 +25,11 @@ function createDealer(deg, n) {
     0.147,
     0,
   );
-  top.scale.set(0.276, 0.394, 1);
+  top.scale.set(cardWidth, cardHeight, 1);
   top.rotation.x = -pi / 2;
   shadow(tray, 0, -0.002, 0, 0.55, 0.68);
-  house.burn = local(-0.373, 0, 1.436);
+  house.burn = local(-0.391, 0, 1.518);
+  house.muck = local(-0.78, 0, 1.13);
   house.pack = local(0.158, 0, 1.337);
   house.origin = local(-0.14, 0.135, 1.727);
   house.badge = local(0, 0.854, 0.255);
@@ -85,7 +86,7 @@ function updateDealer(t, ms, dt) {
     const turn = pulse(u, -180, 135, 550),
       fan = pulse(u, 110, 440, 830);
     const hold = ease((u + 180) / 174) * (1 - ease((u - 435) / 395));
-    const aim = viewPoint((first === 0 ? -1 : first - 2) * 0.55, 0.09)[0];
+    const aim = viewPoint(boardSlots[first === 0 ? 1 : first], 0)[0];
     reach = -0.165 * hold + 0.245 * turn + 0.36 * aim * fan;
     push = 0.378 * hold + 0.27 * fan;
     lift = -0.054 * hold + 0.219 * turn + 0.086 * fan;
@@ -93,6 +94,16 @@ function updateDealer(t, ms, dt) {
     lean = 0.23 * hold + 0.055 * fan;
     shoulder = 0.14 * aim * fan;
     focus = aim;
+  }
+  if (plan?.foldSeat != null && ms < foldDuration) {
+    // Track the toss with the eyes, then square the pair on the discard pile.
+    const catchPair = pulse(ms, 570, 953, foldDuration);
+    focus = ms < 570 ? positions3[plan.foldSeat].x : d.muck.x;
+    reach = -0.49 * catchPair;
+    push = -0.155 * catchPair;
+    lift = 0.074 * pulse(ms, 570, 760, 953) - 0.032 * catchPair;
+    shoulder = -0.089 * catchPair;
+    lean = 0.087 * catchPair;
   }
   if (plan && G.h.done && ms >= plan.settleAt) {
     const v = pulse(ms - plan.settleAt, 0, 340, 840);
@@ -124,6 +135,15 @@ function updateDealer(t, ms, dt) {
   );
 }
 function receiveCards(actor, ms) {
+  if (motionPlan?.foldSeat === actor.idx) {
+    const gather = pulse(ms, 0, 221, 620),
+      flick = pulse(ms, 166, 386, 700);
+    const lift = 0.078 * pulse(ms, 285, 446, 697);
+    actor.arm.position.set(-0.155 * gather, lift, 0.123 * gather + 0.292 * flick);
+    actor.other.set(0.145 * gather, lift * 0.8, 0.131 * gather + 0.23 * flick);
+    actor.lean.x = 0.096 * pulse(ms, 0, 355, 793);
+    return actor.lean.x;
+  }
   const pair = motionPlan?.holes[actor.idx];
   let right = 0,
     left = 0;
@@ -148,13 +168,27 @@ function receiveCards(actor, ms) {
   return actor.lean.x;
 }
 function pickupCards(ms) {
-  if (!glove || !motionPlan?.deal) return;
+  if (!glove) return;
+  if (motionPlan?.foldSeat === 0) {
+    const grab = pulse(ms, 0, 210, 740),
+      flick = pulse(ms, 155, 400, 764);
+    const v = ease(ms / 226) * (1 - ease((ms - 391) / 365));
+    const [x, z] = viewPoint(
+      0.68 - 0.682 * v - 0.049 * flick,
+      rail + 0.06 - (rail - heroReach() - 0.12) * v - 0.282 * flick,
+    );
+    glove.visible = ms > 0 && ms < 764;
+    glove.position.set(x, 0.34 - 0.139 * grab + 0.038 * flick, z);
+    glove.rotation.set(-0.099 * grab, sight + 0.45 - 0.33 * flick, 0.125 * (1 - grab), 'YXZ');
+    return;
+  }
+  if (!motionPlan?.deal) return;
   glove.visible = false;
   for (const [j, slot] of motionPlan.holes[0].entries()) {
     const t = ms - slot.delay - slot.duration;
     if (t < -235 || t > 315) continue;
     const v = pulse(t, -235, 12, 315);
-    const [x, z] = viewPoint(0.77 - (j ? 0.349 : 0.651) * v, rail + 0.35 - 0.95 * v);
+    const [x, z] = viewPoint(0.77 - (j ? 0.443 : 0.691) * v, rail + 0.28 - (rail - heroReach() + 0.029) * v);
     glove.visible = v > 0.02;
     glove.position.set(x, 0.245 + 0.076 * sin(v * pi), z);
     glove.rotation.set(-0.08, sight + 0.37 - 0.26 * v, 0.045, 'YXZ');

@@ -10,6 +10,9 @@ __pycache__/
 *.zip
 /outputs/*
 !/outputs/River-Club.html
+!/outputs/River-Club-source.zip
+!/outputs/River-Club-preview.jpg
+!/outputs/River-Club-deal.mp4
 !/outputs/River-Six.html
 !/outputs/River-Nine.html
 !/outputs/River-Nine-Bots.cjs

@@ -257,9 +257,18 @@ function makeGlove() {
     const keep = [];
     for (let i = 0; i < indices.length; i += 3) {
       const f = indices.slice(i, i + 3);
-      if (f.every((x) => pos.getX(x) < -0.1 && pos.getZ(x) > 0.3 && pos.getY(x) < 0.75)) keep.push(...f);
+      if (f.every((x) => pos.getX(x) < -0.1 && pos.getZ(x) > 0.425 && pos.getY(x) < 0.75)) keep.push(...f);
     }
     g.setIndex(keep);
+    // Keep only the forearm beyond the elbow. Extend the sleeve towards
+    // the camera so the cut edge stays below the frame as the wrist turns.
+    if (kind === 'cloth') {
+      for (let j = 0; j < pos.count; j++) {
+        const d = Math.max(0, 0.92 - pos.getZ(j));
+        pos.setZ(j, pos.getZ(j) - d * 2.7);
+      }
+      g.computeVertexNormals();
+    }
     g.translate(0.36, -0.19, -0.99);
     g.rotateY(pi);
     const tex = (humanTex[key] ??= new THREE.TextureLoader().load(maps[key]));

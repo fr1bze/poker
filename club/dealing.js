@@ -1,6 +1,27 @@
+const dealSpeeds = [1, 1.5, 2, 3, 4];
+const defaultDealSpeed = 2;
+const foldDuration = 1160;
+
+// Keep chip collection and payout at their own pace. Only the interval
+// between them uses the dealer's tempo. Rates are real ms per animation ms.
+function wallDuration(t, position = t.end) {
+  const cards = clamp(position - t.cardStart, 0, t.settleAt - t.cardStart);
+  return (position - cards) * t.rate + cards * t.cardRate;
+}
+function motionPosition(t, now) {
+  const elapsed = Math.max(0, now - t.start);
+  const cards = clamp(elapsed - t.cardStart * t.rate, 0, (t.settleAt - t.cardStart) * t.cardRate);
+  return (elapsed - cards) / t.rate + cards / t.cardRate;
+}
+function retimeDeal(t, cardRate, now) {
+  const position = motionPosition(t, now);
+  t.cardRate = cardRate;
+  t.start = now - wallDuration(t, position);
+}
+
 // One clock, in unscaled milliseconds, drives both hands, cards and HUD.
 // Keep only destinations and timing here. The renderer never needs the deck.
-function planHand(h, plan, rate) {
+function planHand(h, plan, rate, cardRate = rate) {
   const holes = {},
     board = {},
     burns = {},
@@ -13,6 +34,12 @@ function planHand(h, plan, rate) {
     return slot;
   }
   let end = plan.deal ? 0 : plan.fast ? 50 : plan.collect ? (plan.add ? 1300 : 760) : plan.add ? 890 : 520;
+  // Bots pass no action object. Read the actual outcome for the acting
+  // seat, without replaying previous folds on a jump to the next decision.
+  const foldSeat =
+    !plan.fast && Number.isInteger(plan.actor) && h.players[plan.actor].fold ? plan.actor : null;
+  const cardStart = foldSeat === null ? end : 0;
+  if (foldSeat !== null) end = foldDuration;
   if (plan.deal) {
     const n = h.players.length;
     const step = n === 2 ? 505 : n > 6 ? 350 : 390;
@@ -46,7 +73,6 @@ function planHand(h, plan, rate) {
     cue(end, 'Вскрытие');
     let j = 0;
     for (const p of live(h)) {
-      if (!p.i) continue;
       const pair = (holes[p.i] ??= [
         { from: true, delay: 0 },
         { from: true, delay: 0 },
@@ -61,5 +87,5 @@ function planHand(h, plan, rate) {
     cue(end, h.paid.filter(Boolean).length > 1 ? 'Делёж банка' : 'Выплата банка');
     end += 930;
   }
-  return { ...plan, rate, holes, board, burns, throws, cues, settleAt, end };
+  return { ...plan, rate, cardRate, cardStart, foldSeat, holes, board, burns, throws, cues, settleAt, end };
 }

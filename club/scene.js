@@ -51,6 +51,8 @@ let scene,
   things,
   packets = [],
   positions3 = [],
+  reserves = [],
+  stackLayer,
   floats = [],
   mood = 0,
   quality = 1,
@@ -542,6 +544,11 @@ function ringPos(deg, extra = 0) {
   const a = rad * deg;
   return [(4.18 + extra) * sin(a), -(2.79 + extra) * cos(a)];
 }
+// The player leans further over the long ends of the oval. Keep their
+// pockets, chip stacks and gestures in reach and above the private panel.
+function heroReach() {
+  return 1.38 + 0.45 * (rail - 2.79);
+}
 function populate(n, ids = opponents(n), places = chairs(n), field = n) {
   for (const a of actors) discard(a.a);
   actors = [];
@@ -552,16 +559,17 @@ function populate(n, ids = opponents(n), places = chairs(n), field = n) {
   const [hx, hz] = ringPos(angles[0]);
   sight = Math.atan2(hx, hz);
   rail = Math.hypot(hx, hz);
-  const [x, z] = viewPoint(0, rail - 0.72);
+  const [x, z] = viewPoint(0, heroReach());
   positions3 = [{ x, z, deg: angles[0], ry: sight + pi }];
   for (let i = 1; i < angles.length; i++) {
     const deg = angles[i];
     const actor = avatar(ids[i - 1], i, deg, field);
     actor.chair = places[i];
-    const point = actor.base.localToWorld(V(0, 0, 1.675));
+    const point = actor.base.localToWorld(V(0, 0, 1.53));
     positions3.push({ x: point.x, z: point.z, deg, ry: actor.a.rotation.y });
     actors.push(actor);
   }
+  reserves = chipPlaces(positions3);
   dirty = true;
 }
 function makeTable() {
@@ -600,22 +608,6 @@ function makeTable() {
       g.ellipse(0, 0, (w * r) / 2, (h * r) / 2, 0, 0, tau);
       g.stroke();
     }
-    g.textAlign = 'center';
-    g.fillStyle = '#ffedb147';
-    g.font = 'bold 80px Georgia,serif';
-    g.fillText('R I V E R   C L U B', 0, 41);
-    emblem(g, 0, -94, 115, '#ffe7a24f');
-    for (let d of [-1, 1])
-      for (let i = 0; i < 3; i++) {
-        g.fillRect(d * 95, -113 + i * 18, d * (164 - 36 * i), 3);
-      }
-    for (let i = -5; i <= 5; i++) {
-      g.save();
-      g.translate(i * 43, 118);
-      g.rotate(pi / 4);
-      g.fillRect(-6, -6, 12, 12);
-      g.restore();
-    }
   });
   felt.userData.single = true;
   const top = plane(p, felt, 0, 0.001, 0, 7.88, 4.84, 1, true);
@@ -629,6 +621,7 @@ function makeTable() {
    outgoingLight=outgoingLight*(1.+feltNoise*.14)+(.068*nap)*sqrt(diffuseColor.rgb);
    #include <opaque_fragment>`,
     );
+    installBombShader(shader);
   };
   top.receiveShadow = true;
   top.material.transparent = false;
@@ -713,9 +706,9 @@ function paper(c) {
     g.fillStyle = '#fffcf2';
     g.fillRect(0, 0, w, h);
     if (!c) {
-      g.fillStyle = '#223059';
+      g.fillStyle = '#263d71';
       g.fillRect(9, 9, w - 18, h - 18);
-      g.strokeStyle = '#849acc';
+      g.strokeStyle = '#99add6';
       g.lineWidth = 2;
       for (let i = -400; i < 680; i += 21)
         for (let d of [-1, 1]) {
@@ -727,7 +720,7 @@ function paper(c) {
       g.strokeStyle = '#e2b569';
       g.lineWidth = 6;
       g.strokeRect(17, 17, w - 34, h - 34);
-      g.fillStyle = '#223059';
+      g.fillStyle = '#263d71';
       g.beginPath();
       g.arc(128, 182, 76, 0, tau);
       g.fill();
@@ -736,10 +729,10 @@ function paper(c) {
     } else {
       g.textAlign = 'center';
       g.fillStyle = 'hd'.includes(c[1]) ? '#cf2042' : '#141926';
-      g.font = '900 130px Arial';
-      g.fillText(c[0] === 'T' ? '10' : c[0], 128, 147);
-      g.font = '152px Georgia';
-      g.fillText({ s: '♠', c: '♣', h: '♥', d: '♦' }[c[1]], 128, 303);
+      g.font = '900 146px Arial';
+      g.fillText(c[0] === 'T' ? '10' : c[0], 128, 149);
+      g.font = '165px Georgia';
+      g.fillText({ s: '♠', c: '♣', h: '♥', d: '♦' }[c[1]], 128, 316);
     }
   });
   const m = new THREE.MeshBasicMaterial({ map: tx, alphaTest: 0.5 });
@@ -747,63 +740,200 @@ function paper(c) {
   textures.set(c, m);
   return m;
 }
-function dealMesh(p, x, z, y, w, c, angle, slot) {
+// A close rectangular contact shadow keeps a resting card flush with the felt.
+const cardShadow = texture(192, 256, (g, w, h) => {
+  g.fillStyle = '#04110f';
+  g.shadowColor = '#00100f';
+  g.shadowBlur = 7;
+  g.beginPath();
+  g.roundRect(16, 14, w - 32, h - 28, 10);
+  g.fill();
+});
+function orientShadow(shade, base, width) {
+  shade.position.set(base.position.x + 0.005, 0.004, base.position.z + 0.012);
+  shade.rotation.set(-pi / 2, base.rotation.y, 0, 'YXZ');
+  shade.scale.set(1.2 * width, 1.598 * width, 1);
+}
+function dealMesh(p, x, z, y, w, c, angle, slot, folded = false) {
   const base = group(p, x, y, z),
     one = group(base);
   base.rotation.order = 'YXZ';
   base.rotation.y = angle;
-  const tilt = w > 0.395 ? 0.34 : 0;
-  base.rotation.x = tilt;
+  base.scale.setScalar(w);
   const geom = geometry('paper', () => new THREE.PlaneGeometry(1, 1));
   function side(code, reverse) {
-    const s = shape(one, geom, paper(code), 0, reverse ? -0.0005 : 0.0005, 0);
+    let finish = paper(code);
+    if (folded) {
+      if (!textures.has('fold')) {
+        const muted = finish.clone();
+        muted.color.set(0xa6adc2);
+        textures.set('fold', muted);
+      }
+      finish = textures.get('fold');
+    }
+    const s = shape(one, geom, finish, 0, reverse ? -0.003 : 0.003, 0);
     s.rotation.x = -pi / 2;
-    s.scale.set(w, w * 1.422, 1);
+    s.scale.set(1, 1.422, 1);
     if (reverse) s.rotation.y = pi;
   }
   side(null, false);
   if (c) side(c, true);
-  const shade = shadow(p, x, 0.006, z, w * 1.48, w * 1.91, 0.54);
+  const shade = plane(p, cardShadow, x, 0.004, z, 1, 1, 0.61);
+  orientShadow(shade, base, w);
   if (!slot) {
     one.rotation.z = c ? pi : 0;
     return;
   }
-  packets.push({ base, one, shade, x, z, y, angle, c, w, tilt, ...slot });
+  const packet = { base, one, shade, x, z, y, angle, c, ...slot };
+  packets.push(packet);
+  if (slot.target === 'muck') updateMuck(packet, 0);
   if (!slot.from) base.visible = shade.visible = false;
 }
+
+// Keep the club crest in the lobby and print five thin, rounded guides
+// in the player's table axes for the entire hand, including preflop.
+const crestPrint = texture(900, 340, (g, w, h) => {
+  g.translate(w / 2, h / 2);
+  g.textAlign = 'center';
+  g.fillStyle = '#ffedb129';
+  g.font = 'bold 80px Georgia,serif';
+  g.fillText('R I V E R   C L U B', 0, 41);
+  emblem(g, 0, -94, 115, '#ffe7a24f');
+  for (let d of [-1, 1])
+    for (let i = 0; i < 3; i++) {
+      g.fillRect(d * 95, -113 + i * 18, d * (164 - 36 * i), 3);
+    }
+  for (let i = -5; i <= 5; i++) {
+    g.save();
+    g.translate(i * 43, 118);
+    g.rotate(pi / 4);
+    g.fillRect(-6, -6, 12, 12);
+    g.restore();
+  }
+});
+const guidePrint = texture(256, 350, (g, w, h) => {
+  g.beginPath();
+  g.roundRect(6, 6, w - 12, h - 12, 22);
+  g.fillStyle = '#061d2026';
+  g.fill();
+  g.lineWidth = 5;
+  g.strokeStyle = '#ffeca7c9';
+  g.stroke();
+  emblem(g, w / 2, h / 2, 80, '#fce09c61');
+});
+function feltPrint(p, playingHand) {
+  const local = group(p);
+  local.rotation.y = sight;
+  if (!playingHand) {
+    plane(local, crestPrint, 0, 0.002, 0, 3.46, 1.3).rotation.x = -pi / 2;
+    return;
+  }
+  for (const x of boardSlots) {
+    const guide = plane(local, guidePrint, x, 0.002, 0, cardWidth + 0.055, cardHeight + 0.057);
+    guide.rotation.x = -pi / 2;
+  }
+}
+function drawMuck(p, h, timeline) {
+  const { x, z } = house.muck;
+  for (const [order, i] of muckOrder(h).entries()) {
+    for (let j = 0; j < 2; j++) {
+      const d = discardAt(order, j);
+      const slot =
+        timeline?.foldSeat === i
+          ? {
+              target: 'muck',
+              from: true,
+              index: i,
+              j,
+              start: pocketAt(positions3[i], i, j),
+            }
+          : null;
+      dealMesh(p, x + d.offsetX, z + d.offsetZ, d.y, cardWidth, null, d.angle, slot, true);
+    }
+  }
+}
+function updateMuck(f, ms) {
+  const {
+    point: [x, z],
+    angle,
+  } = f.start;
+  const seat = positions3[f.index];
+  const [gatherX, gatherZ] = seatPoint(
+    seat,
+    (f.j * 2 - 1) * (f.index ? 0.037 : -0.037) + (f.index ? 0 : 0.175),
+    f.index ? 0.297 : 0.39,
+  );
+  // Fingers pinch the pair and send it forward. A small delayed release
+  // on the top card makes the two backs fan apart before coming to rest.
+  const gather = ease((ms - 48 - f.j * 16) / 282);
+  const u = clamp((ms - 309 - f.j * 36) / 665, 0, 1);
+  const glide = 1 - (1 - u) ** 1.62,
+    arc = sin(pi * glide);
+  const beginX = x + (gatherX - x) * gather,
+    beginZ = z + (gatherZ - z) * gather;
+  const dx = f.x - beginX,
+    dz = f.z - beginZ;
+  const depth = clamp(Math.hypot(dx, dz) * 0.088, 0.08, 0.32);
+  f.base.position.set(
+    beginX + dx * glide + 0.082 * arc * dz,
+    (0.012 + f.j * 0.006) * (1 - glide) + f.y * glide + depth * arc,
+    beginZ + dz * glide - 0.082 * arc * dx,
+  );
+  const startAngle = angle + (seat.ry - (f.index ? 0 : pi) - angle) * gather * 0.7;
+  const delta = f.angle - startAngle;
+  f.base.rotation.y = startAngle + Math.atan2(sin(delta), cos(delta)) * glide + (f.j ? 0.42 : 0.23) * arc;
+  f.base.rotation.x = 0.114 * arc;
+  orientShadow(f.shade, f.base, cardWidth);
+  f.shade.material.opacity = 0.61 - 0.44 * arc;
+}
+
+function drawStacks(h, paid = false) {
+  if (stackLayer) discard(stackLayer);
+  stackLayer = group(room);
+  for (const [i, columns] of reserves.entries()) {
+    const chips = h ? h.players[i].chips - (paid ? 0 : h.paid[i]) : 48 + ((i * 19) % 54);
+    const heights = chipColumns(chips, h?.bb ?? 1);
+    for (const [j, height] of heights.entries()) {
+      chipStack(stackLayer, ...columns[j], height, (i + 1 + j) % 5);
+    }
+  }
+}
+
 function drawPieces(h = null, timeline = null) {
   if (things) discard(things);
   things = group(room);
   packets = [];
   dirty = true;
   const p = things;
-  for (let i = 1; i < positions3.length; i++) {
-    const { x, z, ry } = positions3[i],
-      s = h?.players[i],
-      a = -ry;
-    const b = group(p, x, 0, z);
-    b.rotation.y = -a;
-    const k = h ? Math.min(11, Math.ceil(((s.chips - h.paid[i]) / h.bb) * 0.067)) : 5 + (i % 4);
-    if (k) {
-      chipStack(b, 0.602, 0.16, k, (i + 1) % 5);
-      chipStack(b, 0.428, 0.03, Math.max(1, Math.floor(k * 0.55)), (i + 2) % 5);
-    }
+  drawStacks(h);
+  feltPrint(p, !!h);
+  startBomb(h, timeline);
+  const showdown = h?.done && live(h).length > 1;
+  for (let i = h ? 0 : 1; i < positions3.length; i++) {
+    const seat = positions3[i],
+      { x, z, ry } = seat,
+      s = h?.players[i];
+    // The local player peeks via the private panel. The physical cards
+    // stay face down, just like every opponent's, until a showdown.
+    const open = showdown && !s.fold;
     if (!s?.fold)
       for (let j = 0; j < 2; j++) {
-        const open = h?.done && live(h).length > 1,
-          slot = timeline?.holes?.[i]?.[j];
+        const slot = timeline?.holes?.[i]?.[j];
+        const { point, angle } = pocketAt(seat, i, j);
+        const reveal = open ? pocketAt(seat, i, j, true) : null;
         dealMesh(
           p,
-          x + ((open ? 0.344 : 0.178) * j - (open ? 0.156 : 0.105)) * cos(a),
-          z + ((open ? 0.344 : 0.178) * j - (open ? 0.156 : 0.105)) * sin(a),
-          0.018 + j * 0.007,
-          open ? 0.306 : 0.235,
+          ...(open && !slot ? reveal.point : point),
+          0.012 + j * 0.006,
+          cardWidth,
           open ? s.cards[j] : null,
-          open ? sight + 0.1 - j * 0.2 : -a + 0.13 - j * 0.24,
-          slot,
+          open && !slot ? reveal.angle : angle,
+          slot && { ...slot, reveal },
         );
       }
-
+    if (!i) continue;
+    const b = group(p, x, 0, z);
+    b.rotation.y = ry;
     shadow(b, 0, 0.005, -0.45, 1.82, 0.81, 0.42);
     for (let d of [-1, 1]) {
       const actor = actors[i - 1],
@@ -812,17 +942,7 @@ function drawPieces(h = null, timeline = null) {
     }
   }
   if (h) {
-    for (const [j, slot] of (timeline?.holes[0] || []).entries()) {
-      dealMesh(
-        p,
-        ...viewPoint((2 * j - 1) * 0.177, rail - 1.1),
-        0.035,
-        0.28,
-        null,
-        sight + 0.11 - j * 0.22,
-        slot,
-      );
-    }
+    drawMuck(p, h, timeline);
     for (let j = 0; j < h.burned.length; j++) {
       const { x, z } = house.burn;
       dealMesh(
@@ -830,14 +950,15 @@ function drawPieces(h = null, timeline = null) {
         x - 0.012 * j,
         z + 0.026 * j,
         0.013 + 0.006 * j,
-        0.243,
+        cardWidth,
         null,
         0.22 - 0.17 * j,
         timeline?.burns[j],
       );
     }
     const d = positions3[h.btn];
-    const mark = group(p, d.x - 0.43 * cos(d.ry), 0.036, d.z + 0.43 * sin(d.ry));
+    const [mx, mz] = seatPoint(d, h.btn ? -0.43 : 0.71, 0);
+    const mark = group(p, mx, 0.036, mz);
     cyl(mark, ivory, 0, 0, 0, 0.124, 0.05);
     hoop(mark, brass, 0, 0.03, 0, 0.107, 0.008, true);
     const dt = texture(96, 96, (g) => {
@@ -848,24 +969,9 @@ function drawPieces(h = null, timeline = null) {
     dt.userData.single = true;
     mark.rotation.y = sight;
     plane(mark, dt, 0, 0.031, 0, 0.205, 0.205).rotation.x = -pi / 2;
-    const cardScale = 1 - 0.098 * (rail - 2.79);
-    for (let j = 0; j < h.board.length; j++) {
-      const slot = timeline?.board?.[j];
-      dealMesh(
-        p,
-        ...viewPoint((j - 2) * 0.55 * cardScale, 0.09),
-        0.142 * cardScale,
-        0.5 * cardScale,
-        h.board[j],
-        sight,
-        slot,
-      );
+    for (const [j, c] of h.board.entries()) {
+      dealMesh(p, ...viewPoint(boardSlots[j], 0), 0.009, cardWidth, c, sight, timeline?.board[j]);
     }
-    const mine = h.players[0].chips - (h.done ? h.paid[0] : 0);
-    const stacks = clamp(Math.ceil((mine / h.bb) * 0.22), 0, 27);
-    if (stacks) chipStack(p, ...viewPoint(0.94, rail - 0.98), Math.min(8, stacks), 1);
-    if (stacks > 8) chipStack(p, ...viewPoint(1.15, rail - 1.14), Math.min(stacks - 8, 11), 2);
-    if (stacks > 19) chipStack(p, ...viewPoint(0.717, rail - 0.92), stacks - 19, 0);
     animateBets(h, timeline);
   } else {
     if (chipLayer) discard(chipLayer);
@@ -878,13 +984,12 @@ function drawPieces(h = null, timeline = null) {
 function updateFlight(ms) {
   const { origin: src, pack } = house;
   for (const f of packets) {
-    const t = ms - f.delay;
-    if (t < -110 && !f.from) continue;
-    const hero = f.target === 'seat' && f.index === 0;
-    if (hero && t >= f.duration + 55) {
-      f.base.visible = f.shade.visible = false;
+    if (f.target === 'muck') {
+      updateMuck(f, ms);
       continue;
     }
+    const t = ms - f.delay;
+    if (t < -110 && !f.from) continue;
     f.base.visible = f.shade.visible = true;
     const lift = ease((t + 110) / 110);
     const u = f.from ? 1 : clamp(t / f.duration, 0, 1);
@@ -911,12 +1016,24 @@ function updateFlight(ms) {
       );
     }
     f.base.rotation.y = f.angle * spread + (-0.13 + 0.36 * lift) * (1 - spread) - 0.38 * arc * Math.sign(dx);
-    f.base.rotation.x = f.tilt * spread + 0.18 * arc;
-    f.base.scale.setScalar((0.273 / f.w) * (1 - spread) + spread);
+    if (f.reveal) {
+      pos.x += (f.reveal.point[0] - pos.x) * a;
+      pos.z += (f.reveal.point[1] - pos.z) * a;
+      f.base.rotation.y += (f.reveal.angle - f.base.rotation.y) * a;
+    }
+    f.base.rotation.x = 0.18 * arc;
+    // A sliding card briefly runs under the fingertips before being
+    // drawn back into its resting position. Do not replay at showdown.
+    if (f.target === 'seat' && !f.from) {
+      const pull = pulse(t - f.duration, -115, 0, 208);
+      const seat = positions3[f.index];
+      pos.x += sin(seat.ry) * 0.084 * pull;
+      pos.z += cos(seat.ry) * 0.084 * pull;
+      f.base.rotation.y += 0.067 * pull;
+    }
     f.one.rotation.z = pi * a + 0.17 * arc * Math.sign(dx);
-    f.shade.position.x = pos.x;
-    f.shade.position.z = pos.z;
-    f.shade.material.opacity = 0.54 * (0.38 + 0.62 * v) * (1 - 0.48 * turn);
+    orientShadow(f.shade, f.base, f.base.scale.x);
+    f.shade.material.opacity = 0.61 * (1 - 0.76 * clamp(pos.y * 3, 0, 1));
   }
 }
 function project(x, y, z) {
@@ -1026,17 +1143,17 @@ function loop(t) {
   pitch += (tiltTo - pitch) * (1 - Math.exp(-dt * 13));
   const besideDealer = cos(sight) < -0.6;
   const dist = rail + (playing ? 1.24 : 1.91) - (besideDealer ? 0.34 : 0);
-  const eyeY = (playing ? 2.19 : 1.94) + 0.18 * (rail - 2.79);
+  const eyeY = (playing ? 2.47 : 1.94) + (playing ? 0.29 : 0.18) * (rail - 2.79);
   camera.position.set(dist * sin(sight), eyeY, dist * cos(sight));
   camera.rotation.order = 'YXZ';
   camera.rotation.set(
-    -Math.atan2(eyeY, dist) + (playing ? 0.221 - 0.036 * (rail - 2.79) : 0.28) + pitch,
+    -Math.atan2(eyeY, dist) + (playing ? 0.151 - 0.064 * (rail - 2.79) : 0.28) + pitch,
     sight + yaw,
     0,
   );
   camera.updateMatrixWorld();
   const time = t / 1000;
-  const ms = motionPlan ? Math.max(0, (t - motionPlan.start) / motionRate()) : 0;
+  const ms = motionPlan ? motionPosition(motionPlan, t) : 0;
   for (let actor of actors) {
     const ph = actor.phase,
       s = playing ? G?.h?.players[actor.idx] : null;
@@ -1060,6 +1177,7 @@ function loop(t) {
     );
   }
   updateDealer(t, ms, dt);
+  updateBomb(ms);
   if (packets.length) updateFlight(ms);
   if (playing && motionPlan) {
     pickupCards(ms);
@@ -1079,10 +1197,8 @@ let chipMoves = [],
   gesture = null,
   glove,
   chipLayer;
-function seatStack(i) {
-  if (!i) return viewPoint(0.94, rail - 0.98);
-  const { x, z, ry } = positions3[i];
-  return [x + 0.602 * cos(ry) + 0.16 * sin(ry), z - 0.602 * sin(ry) + 0.16 * cos(ry)];
+function seatStack(i, j = 0) {
+  return reserves[i][j];
 }
 function spot(i) {
   const p = positions3[i];
@@ -1106,7 +1222,7 @@ function animateBets(h, plan) {
   // Keep the main pot clear of the dealer's flip and spread motion.
   const side = sin(sight) > 0.17 ? -1 : 1;
   const center = (i) => viewPoint(side * 0.52 + ((i % 3) - 1) * 0.212, -0.966 + 0.164 * Math.floor(i / 3));
-  if (typeof actor === 'number') {
+  if (typeof actor === 'number' && plan.foldSeat == null) {
     gesture = { i: actor, action: plan.action };
     if (inc > 0) addFlight(seatStack(actor), spot(actor), inc, 160, 505, actor % 4);
   }
@@ -1134,15 +1250,8 @@ function animateBets(h, plan) {
     for (const p of h.players)
       if (h.paid[p.i]) {
         for (let j = 0; j < 3; j++) {
-          const end = seatStack(p.i);
-          addFlight(
-            center(j + 3),
-            [end[0] + (j - 1) * 0.159, end[1] - 0.12],
-            Math.ceil(h.paid[p.i] / 3),
-            settleAt + 80 * j,
-            610,
-            (j + 1) % 4,
-          );
+          const end = seatStack(p.i, j);
+          addFlight(center(j + 3), end, Math.ceil(h.paid[p.i] / 3), settleAt + 80 * j, 610, (j + 1) % 4);
           chipMoves.at(-1).pay = true;
         }
       }
@@ -1170,7 +1279,10 @@ function updateChips(ms) {
       v = sin(t * pi) ** 2;
     if (gesture.i === 0) {
       glove.visible = t > 0 && t < 1;
-      const [x, z] = viewPoint(1.14 - 0.41 * v, rail - 0.03 - (motionPlan.add ? 1.13 : 0.77) * v);
+      const [x, z] = viewPoint(
+        1.14 - 0.41 * v,
+        rail - 0.03 - (rail - heroReach() + (motionPlan.add ? 0.05 : -0.25)) * v,
+      );
       glove.position.set(x, 0.186 + 0.09 * sin(t * tau) + 0.138 * (1 - v), z);
       glove.rotation.set(-0.04 - 0.08 * v, sight + 0.64 + 0.05 * v, 0.11 * (1 - v), 'YXZ');
     }

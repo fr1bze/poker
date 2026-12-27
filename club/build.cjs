@@ -2,12 +2,12 @@ process.chdir(__dirname);
 const fs = require('node:fs'),
   es = require('esbuild'),
   read = (p) => fs.readFileSync(p, 'utf8');
-const code = ['engine.js', 'math.js', 'strategy.js', 'rules.js', 'dealing.js', 'seating.js']
+const code = ['engine.js', 'math.js', 'strategy.js', 'rules.js', 'dealing.js', 'seating.js', 'table.js']
   .map(read)
   .join('\n');
 if (process.argv.includes('--test')) {
   const run = require('node:child_process').spawnSync(process.execPath, ['-'], {
-    input: code + '\n' + read('test.js'),
+    input: code + '\n' + read('test.js') + '\n' + read('bot-test.js'),
     stdio: ['pipe', 'inherit', 'inherit'],
   });
   process.exit(run.status ?? 1);
@@ -17,6 +17,7 @@ const bundle = es.buildSync({
   stdin: {
     contents: [
       read('scene.js'),
+      read('bomb.js'),
       read('human.js'),
       read('film.js'),
       read('dealer.js'),

@@ -67,6 +67,44 @@ const shrink = (k, n, p, count) => (k + p * count) / (n + count);
 const isRaise = (e) => e.key === 'raise' || e.key === 'bet';
 const isLate = (p) => ['BTN', 'CO'].includes(p);
 const probs = [0.5, 0.78, 1];
+// Shrink frequencies once in assessment(). Apply a bounded deviation from
+// the relevant prior at exactly one point in each calculation. Table HUD
+// statistics include the same hands, so adding them again would double count.
+function opponentPrior(field) {
+  return {
+    v: field === 2 ? 0.6 : 0.27,
+    r: field === 2 ? 0.37 : 0.18,
+    three: 0.082,
+    steal: 0.55,
+    fold: 0.39,
+    attack: 0.26,
+    weak: 0.28,
+  };
+}
+const adjustmentNotes = {
+  v: ['Редко входит в банк, диапазон колла уже.', 'Часто входит в банк, диапазон колла шире.'],
+  r: ['Редкие рейзы сужают оценку диапазона.', 'Частые рейзы расширяют оценку диапазона.'],
+  three: [
+    'Редко делает 3-бет, диапазон повторного рейза уже.',
+    'Часто делает 3-бет, диапазон повторного рейза шире.',
+  ],
+  steal: ['Защищает блайнды, реже пробуем кражу.', 'Часто отдаёт блайнды, чаще пробуем кражу.'],
+  fold: ['Редко сбрасывает, блеф менее выгоден.', 'Часто сбрасывает, блеф выгоднее.'],
+  attack: ['Редкие ставки указывают на сильный диапазон.', 'Часто ставит, возможны более слабые руки.'],
+  weak: [
+    'На вскрытии реже показывает слабую ставку на ривере.',
+    'На вскрытии чаще показывает слабую ставку на ривере.',
+  ],
+};
+function tendency(v, p, metric, max) {
+  const m = p.estimate;
+  if (!m?.confidence) return 0;
+  const delta = clamp(m[metric] - v.prior[metric], -max, max) * m.confidence * probs[v.profile.level - 1];
+  const impact = Math.abs(delta) / max;
+  if (impact > 0.16 && impact > (v.adjustment?.impact || 0))
+    v.adjustment = { i: p.i, impact, reason: adjustmentNotes[metric][Number(delta > 0)] };
+  return delta;
+}
 function preflop(v, rnd) {
   const { i, position: p, legal: l, players, moves, profile } = v,
     t = personalities[profile.style],
@@ -76,8 +114,7 @@ function preflop(v, rnd) {
     q = chart[hand];
   const raises = moves.filter(isRaise),
     count = raises.length,
-    last = raises.at(-1),
-    s = last && players[last.i].stats;
+    last = raises.at(-1);
   const limps = moves.filter((e) => e.key === 'call').length,
     flat = last ? moves.slice(moves.indexOf(last) + 1).filter((e) => e.key === 'call').length : 0;
   const bb = p === 'BB',
@@ -92,10 +129,13 @@ function preflop(v, rnd) {
     (hand.endsWith('s') && Math.abs((id9(v.cards[0]) >> 2) - (id9(v.cards[1]) >> 2)) === 1);
   const price = l.call / (l.pot + l.call);
   let open = (N === 2 && p === 'BTN' ? 0.78 : cuts[p]) + (N === 6 && p === 'UTG' ? 0.047 : 0) + t.open;
-  let f = players.filter((x) => ['BB', 'SB'].includes(x.pos) && x.i !== i);
-  let overfold =
-    sum(f.map((x) => shrink(x.stats.steal, x.stats.stealN, 0.55, 24) - 0.55)) / Math.max(1, f.length);
-  if (ip || sb) open += overfold * 0.4 * skill + (profile.style === 7 ? 0.064 : 0);
+  if (!count && (ip || sb)) {
+    const blinds = active.filter((x) => ['BB', 'SB'].includes(x.pos) && x.chips);
+    const overfold = limps
+      ? 0
+      : sum(blinds.map((x) => tendency(v, x, 'steal', 0.18))) / Math.max(1, blinds.length);
+    open += overfold * 0.4 + (profile.style === 7 ? 0.064 : 0);
+  }
   open = clamp(open - limps * 0.024, 0.075, 0.63);
   const adjusted = q + (rnd() + rnd() - 1) * [0.044, 0.019, 0.005][level - 1];
   const data = {
@@ -140,13 +180,10 @@ function preflop(v, rnd) {
   }
   let opener = players[last.i],
     base = N === 2 ? 0.7 : cuts[opener.pos],
-    pfr = shrink(s.pfr, s.hands, 0.18, 42),
-    reraise = shrink(s.three, s.threeN, 0.082, 28);
-  let width = clamp(
-    count === 1 ? base * (1 + skill * (pfr - 0.18) * 3.3) : count === 2 ? reraise : 0.032,
-    0.018,
-    0.6,
-  );
+    delta = count === 1 ? tendency(v, opener, 'r', 0.135) : 0,
+    pfr = (v.prior?.r ?? 0.18) + delta,
+    reraise = count === 2 ? 0.082 + tendency(v, opener, 'three', 0.06) : 0.082;
+  let width = clamp(count === 1 ? base * (1 + delta * 3.3) : count === 2 ? reraise : 0.032, 0.018, 0.6);
   let expensive = l.price > 5 * BB && count === 1;
   let defend =
     count === 1
@@ -155,7 +192,6 @@ function preflop(v, rnd) {
         ? 0.042 + width * 0.43
         : 0.025;
   defend *= t.call * (1 + skill * clamp((0.265 - price) * 2, -0.48, 0.28));
-  if (!opener.i && v.exploit) defend *= clamp(1 + v.exploit.wide * 1.6, 0.74, 1.44);
   if (expensive) defend *= clamp((4 * BB) / l.price, 0.1, 0.76);
   if (bb && profile.style === 2 && count === 1) defend += 0.052;
   if (stack < 18 || l.price >= l.cap * 0.4)
@@ -163,7 +199,7 @@ function preflop(v, rnd) {
   let value = (count === 1 ? 0.021 + width * 0.115 : count === 2 ? 0.011 + width * 0.095 : 0.011) * t.three;
   if (flat && profile.style === 6 && count === 1) value *= 1.38;
   if (expensive) value = Math.min(value, 0.024);
-  Object.assign(data, { width, defend, value, pfr, seen: s.hands, target: opener.i });
+  Object.assign(data, { width, defend, value, pfr, seen: opener.estimate?.seen ?? 0, target: opener.i });
   let bluff =
     blockers &&
     count < 3 &&
@@ -221,8 +257,7 @@ function hasDraw(a, b, board) {
   return false;
 }
 function distribution(p, v, combos, features) {
-  const s = p.stats,
-    moves = v.moves,
+  const moves = v.moves,
     pre = moves.filter((e) => !e.stage);
   let last = pre.filter((e) => e.i === p.i && ['call', 'raise'].includes(e.key)).at(-1);
   let n = last ? pre.slice(0, pre.indexOf(last) + 1).filter(isRaise).length : 0;
@@ -231,13 +266,24 @@ function distribution(p, v, combos, features) {
       ? n > 2
         ? 0.035
         : n === 2
-          ? shrink(s.three, s.threeN, 0.075, 32)
-          : (cuts[p.pos] * shrink(s.pfr, s.hands, 0.18, 45)) / 0.18
+          ? 0.075 + tendency(v, p, 'three', 0.055)
+          : (N === 2 ? 0.7 : cuts[p.pos]) * (1 + 3.3 * tendency(v, p, 'r', 0.135))
       : last
-        ? shrink(s.vpip, s.hands, p.pos === 'BB' ? 0.43 : 0.29, 40) / (n >= 2 ? 2.5 : 1)
+        ? ((p.pos === 'BB' ? 0.43 : 0.29) + tendency(v, p, 'v', 0.16)) / (n >= 2 ? 2.5 : 1)
         : 0.98;
   cap = clamp(cap, 0.025, 1);
-  let actions = moves.filter((e) => e.stage && e.i === p.i);
+  const actions = moves.filter((e) => e.stage && e.i === p.i);
+  // Only tilt the last aggressive action, not every raise in a long line.
+  // Revealed weak river bets change the river response, never the flop.
+  const aggressive = actions.filter(isRaise).at(-1);
+  const tilt = aggressive
+    ? clamp(
+        tendency(v, p, 'attack', 0.18) * 1.75 +
+          (aggressive.stage === 3 ? tendency(v, p, 'weak', 0.18) * 2.4 : 0),
+        -0.48,
+        0.6,
+      )
+    : 0;
   let cumulative = new Float64Array(combos.length),
     total = 0;
   let skill = probs[v.profile.level - 1];
@@ -251,14 +297,18 @@ function distribution(p, v, combos, features) {
         d = draw[k];
       if (e.key === 'check') weight *= 1 - 0.49 * x ** 4;
       if (e.key === 'call') weight *= 0.09 + 0.73 * x + 0.26 * d - 0.53 * x ** 12;
-      if (isRaise(e))
+      if (isRaise(e)) {
+        const weakWeight = 0.026 + 0.19 * d + 0.058 * (1 - x);
         weight *=
-          0.026 + 0.19 * d + 0.058 * (1 - x) + x ** (2 + Math.min(3, (e.add / Math.max(1, e.pot)) * 2));
+          weakWeight * (e === aggressive ? 1 + tilt : 1) +
+          x ** (2 + Math.min(3, (e.add / Math.max(1, e.pot)) * 2));
+      }
     }
     total += Math.pow(weight, skill);
     cumulative[k] = total;
   }
-  return { cap, p, cumulative, total, fold: shrink(s.postFold, s.postFace, 0.39, 28) };
+  const fold = 0.39 + (p.chips && v.legal.canRaise ? tendency(v, p, 'fold', 0.155) : 0);
+  return { cap, p, cumulative, total, fold, tilt };
 }
 function drawIndex(dist, rng) {
   const q = rng() * dist.total,
@@ -427,12 +477,9 @@ function postflop(v, rnd) {
         weak = eq < 0.5 / n ** 0.45;
       m.score += size * (model.big * Math.min(fraction, 1.5) + (checked && profile.style === 3 ? 0.04 : 0));
       m.score -= Math.max(0, m.invest - l.call) * (0.018 + 0.048 * future + 0.02 * (n - 1));
-      if (v.exploit && weak) m.score += (size * v.exploit.fold * 0.32) / n;
       if (weak) m.score += size * ((block || draws ? model.bluff * 0.38 : 0) - (draws ? 0.02 : 0.06));
       if (!wet && eq > 0.76 && !l.due && stage < 3 && rnd() < model.trap) m.score -= 0.25 * size;
-    } else if (l.due)
-      m.score +=
-        l.call * (model.call - 1 + (v.exploit && moves.filter(isRaise).at(-1)?.i === 0 ? v.exploit.tilt : 0));
+    } else if (l.due) m.score += l.call * (model.call - 1);
   }
   proposals.sort((a, b) => b.score - a.score);
   let first = proposals[0],
@@ -466,7 +513,7 @@ function postflop(v, rnd) {
       done,
       price: l.call / size,
       call: l.call,
-      ranges: ranges.map((r) => ({ i: r.p.i, cap: r.cap, fold: r.fold })),
+      ranges: ranges.map((r) => ({ i: r.p.i, cap: r.cap, fold: r.fold, tilt: r.tilt })),
       options: proposals.map((m) => ({
         type: m.type,
         to: m.to,
